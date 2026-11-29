@@ -473,12 +473,24 @@ def _normalize_drawing_takeoff_response(raw_text: str, provider: str) -> list[di
         confidence = bounded_text(item, "confidence", 20, index).title() or "Low"
         if confidence not in {"High", "Medium", "Low"}:
             confidence = "Low"
+        dimensions = bounded_text(item, "dimensions", 1000, index)
+        dimension_check = bounded_text(item, "dimension_check", 30, index).upper()
+        if dimension_check not in {"PASS", "REVIEW", "NOT_AVAILABLE"}:
+            dimension_check = "REVIEW"
+        if quantity is None:
+            dimension_check = "NOT_AVAILABLE" if not dimensions else "REVIEW"
+        elif not dimensions:
+            dimension_check = "REVIEW"
         rows.append({
             "item_code": bounded_text(item, "item_code", 120, index) or f"TAKEOFF-{index:03d}",
             "discipline": bounded_text(item, "discipline", 80, index),
             "description": bounded_text(item, "description", 1000, index),
             "unit": bounded_text(item, "unit", 40, index),
             "quantity": quantity,
+            "dimensions": dimensions,
+            "quantity_formula": bounded_text(item, "quantity_formula", 1000, index),
+            "dimension_check": dimension_check,
+            "drawing_reference": bounded_text(item, "drawing_reference", 160, index),
             "measurement_method": bounded_text(item, "measurement_method", 1000, index),
             "confidence": confidence,
             "assumptions": bounded_text(item, "assumptions", 2000, index),
@@ -522,9 +534,13 @@ def analyze_drawing_page_with_gemini(
         "You are a construction quantity surveyor. Inspect this engineering drawing page. "
         "Extract only items whose dimensions, counts, schedules or quantities are explicitly visible. "
         "Do not invent dimensions, scale, thickness, lengths or quantities. If a required dimension is "
-        "missing, set quantity to null and explain what must be measured. Return ONLY valid JSON: an "
-        "array of objects with keys discipline,item_code,description,unit,quantity,measurement_method,"
-        "confidence,assumptions. Use SI units where supported. Confidence must be High, Medium or Low. "
+        "missing, set quantity to null and explain what must be measured. Capture visible dimensions "
+        "verbatim, state a transparent quantity_formula only when supported by those dimensions, and set "
+        "dimension_check to PASS only when all required dimensions are explicitly visible; otherwise REVIEW "
+        "or NOT_AVAILABLE. Include drawing_reference (grid/detail/section if visible). Return ONLY valid JSON: "
+        "an array of objects with keys discipline,item_code,description,unit,quantity,dimensions,"
+        "quantity_formula,dimension_check,drawing_reference,measurement_method,confidence,assumptions. "
+        "Use SI units where supported. Confidence must be High, Medium or Low. "
         "Every quantity is a draft and must be checked by a human quantity surveyor."
     )
     endpoint = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
@@ -645,9 +661,13 @@ def analyze_drawing_page_with_groq(
         "You are a construction quantity surveyor reviewing one engineering drawing page. "
         "Extract only items whose dimensions, counts, schedules or quantities are explicitly visible. "
         "Do not invent dimensions, scale, thickness, lengths or quantities. If a required dimension is "
-        "missing, set quantity to null and explain what must be measured. Return a JSON object with one "
-        "key named items whose value is an array. Each item must have keys discipline,item_code,description,"
-        "unit,quantity,measurement_method,confidence,assumptions. Use SI units where supported. "
+        "missing, set quantity to null and explain what must be measured. Capture visible dimensions "
+        "verbatim, state a transparent quantity_formula only when supported by those dimensions, and set "
+        "dimension_check to PASS only when all required dimensions are explicitly visible; otherwise REVIEW "
+        "or NOT_AVAILABLE. Include drawing_reference (grid/detail/section if visible). Return a JSON object "
+        "with one key named items whose value is an array. Each item must have keys discipline,item_code,"
+        "description,unit,quantity,dimensions,quantity_formula,dimension_check,drawing_reference,"
+        "measurement_method,confidence,assumptions. Use SI units where supported. "
         "Confidence must be High, Medium or Low. Every quantity is a draft and must be checked by a human QS."
     )
     encoded = base64.b64encode(bytes(image_bytes)).decode("ascii")
