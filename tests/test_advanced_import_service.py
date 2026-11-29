@@ -225,7 +225,7 @@ def test_gemini_retries_transient_503_then_succeeds(monkeypatch):
     monkeypatch.setattr(import_service.requests, "post", fake_post)
     monkeypatch.setattr(import_service.time, "sleep", lambda seconds: None)
     rows = analyze_drawing_page_with_gemini(
-        b"\\x89PNG\\r\\n\\x1a\\nimage", "test-key"
+        b"\x89PNG\r\n\x1a\nimage", "test-key"
     )
     assert len(calls) == 2
     assert rows[0]["quantity"] == 3
@@ -247,7 +247,7 @@ def test_gemini_stops_after_three_503_responses(monkeypatch):
     monkeypatch.setattr(import_service.requests, "post", lambda *args, **kwargs: (calls.append(1) or Response()))
     monkeypatch.setattr(import_service.time, "sleep", lambda seconds: None)
     with pytest.raises(RuntimeError, match=r"HTTP 503"):
-        analyze_drawing_page_with_gemini(b"\\x89PNG\\r\\n\\x1a\\nimage", "test-key")
+        analyze_drawing_page_with_gemini(b"\x89PNG\r\n\x1a\nimage", "test-key")
     assert len(calls) == 3
 
 
