@@ -721,7 +721,7 @@ def analyze_drawing_page_with_qwen(
         raise ValueError("Qwen vision model name is invalid")
     if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not math.isfinite(float(timeout)) or float(timeout) <= 0:
         raise ValueError("timeout must be a finite positive number")
-    if not bytes(image_bytes).startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+    if not bytes(image_bytes).startswith(b"\x89PNG\r\n\x1a\n"):
         raise ValueError("Drawing page must be a PNG image.")
 
     prompt = (
