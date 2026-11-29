@@ -5,6 +5,7 @@ import ai_project_control.advanced_import_service as import_service
 from ai_project_control.advanced_import_service import (
     analyze_drawing_page_with_gemini,
     analyze_drawing_page_with_groq,
+    analyze_drawing_page_with_qwen,
     import_xer_to_workspace,
     list_xer_source_projects,
     list_project_wbs_ids,
@@ -192,6 +193,31 @@ def test_xer_import_preserves_parent_reference_when_export_omits_external_root()
     assert prepared["counts"]["external_parent_wbs"] == 1
     assert any("EXTERNAL-ROOT" in item or "external_parent_wbs_id" in item
                for item in prepared["limitations"])
+
+
+def test_qwen_alibaba_vision_returns_normalized_pending_review_rows(monkeypatch):
+    class Response:
+        def raise_for_status(self):
+            pass
+        def json(self):
+            return {"choices": [{"message": {"content":
+                '{"items":[{"description":"Concrete footing","unit":"m3","quantity":3,"confidence":"High"}]}'
+            }}]}
+
+    captured = {}
+    def fake_post(url, **kwargs):
+        captured["url"] = url
+        captured["kwargs"] = kwargs
+        return Response()
+
+    monkeypatch.setattr(import_service.requests, "post", fake_post)
+    rows = analyze_drawing_page_with_qwen(b"\\x89PNG\\r\\n\\x1a\\nimage", "dashscope-secret")
+    assert captured["url"] == "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions"
+    assert captured["kwargs"]["json"]["model"] == "qwen3-vl-plus"
+    assert captured["kwargs"]["headers"]["Authorization"] == "Bearer dashscope-secret"
+    assert rows[0]["description"] == "Concrete footing"
+    assert rows[0]["review_status"] == "PENDING_REVIEW"
+    assert rows[0]["quantity"] == 3
 
 
 def test_groq_vision_returns_normalized_pending_review_rows(monkeypatch):
