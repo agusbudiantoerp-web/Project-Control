@@ -23,7 +23,7 @@ with ProjectStore(database_path) as store:
 
 if not project_ids:
     st.info("Belum ada proyek tersimpan. Mulai dengan mengimpor Project Master melalui Project Workspace.")
-    st.page_link("pages/01_Project_Workspace.py", label="Open Project Workspace", icon="🏗️")
+    st.caption("Gunakan navigasi sidebar untuk membuka Project Workspace dan menyimpan Project Master.")
     st.stop()
 
 with st.form("integrated_project_dashboard_filters"):
