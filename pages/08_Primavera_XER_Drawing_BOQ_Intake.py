@@ -332,10 +332,17 @@ with st.expander("B. Drawing PDF → AI takeoff (Gemini / Groq) → reviewed BOQ
                                 ),
                             },
                         )
+                        dimension_counts = draft_frame.get("dimension_check", pd.Series(dtype=str)).fillna("REVIEW").astype(str).str.upper().value_counts().to_dict()
+                        st.caption(
+                            "Dimension evidence status: " + " | ".join(
+                                f"{key}: {value}" for key, value in sorted(dimension_counts.items())
+                            )
+                        )
                         st.warning(
-                            "Semua kuantitas adalah draft. Periksa dimensi, skala, satuan, metode ukur, "
-                            "asumsi dan confidence terhadap gambar sumber. Set review_status menjadi VERIFIED "
-                            "hanya setelah pemeriksaan quantity surveyor."
+                            "Semua kuantitas adalah draft. Periksa dimensi terdeteksi, formula, skala, satuan, "
+                            "drawing reference, metode ukur, asumsi dan confidence terhadap gambar sumber. "
+                            "dimension_check adalah indikator awal AI, bukan verifikasi engineering. "
+                            "Set review_status menjadi VERIFIED hanya setelah pemeriksaan quantity surveyor."
                         )
                         verified_nonce_key = f"pc_{provider.lower().replace(' ', '-')}_verified_nonce_{target_project}_{file_signature[:10]}_{page_number}"
                         verified_nonce = st.session_state.get(verified_nonce_key, 0)
@@ -394,6 +401,10 @@ with st.expander("B. Drawing PDF → AI takeoff (Gemini / Groq) → reviewed BOQ
                                     "item_code": _text_cell(row.get("item_code", "")),
                                     "unit": unit,
                                     "quantity": quantity,
+                                    "dimensions": _text_cell(row.get("dimensions", "")),
+                                    "quantity_formula": _text_cell(row.get("quantity_formula", "")),
+                                    "dimension_check": _text_cell(row.get("dimension_check", "REVIEW")).upper() or "REVIEW",
+                                    "drawing_reference": _text_cell(row.get("drawing_reference", "")),
                                     "unit_rate": None,
                                     "amount": None,
                                     "source_format": f"{provider.upper().replace(' ', '_')}_DRAWING_TAKEOFF_DRAFT",
