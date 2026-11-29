@@ -1,4 +1,4 @@
-"""Import Primavera P6 XER schedules and review Gemini drawing takeoff drafts."""
+"""Import Primavera P6 XER schedules and review AI-assisted drawing takeoff drafts."""
 from __future__ import annotations
 
 import hashlib
@@ -27,7 +27,7 @@ st.set_page_config(page_title="P6 XER & Drawing BOQ Intake", page_icon="📐", l
 apply_project_control_theme("Primavera P6 & Drawing-to-BOQ Intake", "Schedule integration and drawing-based quantity review with explicit validation gates.", "ENGINEERING INTAKE / SCHEDULE & QUANTITY")
 st.caption(
     "Import jadwal P6 ke workspace utama dan buat draft BOQ dari satu halaman gambar "
-    "dengan analisis Gemini yang memerlukan persetujuan eksplisit."
+    "dengan analisis Gemini atau Groq yang memerlukan persetujuan eksplisit."
 )
 
 def _text_cell(value) -> str:
@@ -151,7 +151,7 @@ with st.expander("A. Import Primavera P6 XER", expanded=True):
             st.error("XER could not be prepared: " + str(exc))
 
 st.divider()
-with st.expander("B. Drawing PDF → Gemini takeoff → reviewed BOQ draft", expanded=False):
+with st.expander("B. Drawing PDF → AI takeoff (Gemini / Groq) → reviewed BOQ draft", expanded=False):
     project_ids = store.list_project_ids()
     if not project_ids:
         st.warning("Buat atau impor Project Master terlebih dahulu sebelum menyimpan draft BOQ.")
