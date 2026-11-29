@@ -414,7 +414,7 @@ def analyze_drawing_page_with_gemini(
     image_bytes: bytes,
     api_key: str,
     *,
-    model: str = "gemini-2.5-flash",
+    model: str = "gemini-3.8-flash",
     timeout: float = 120,
 ) -> list[dict[str, Any]]:
     """Extract an explicitly labelled draft takeoff from one drawing page."""
