@@ -193,6 +193,64 @@ def test_xer_import_preserves_parent_reference_when_export_omits_external_root()
                for item in prepared["limitations"])
 
 
+def test_gemini_retries_transient_503_then_succeeds(monkeypatch):
+    import requests
+
+    class Response:
+        def __init__(self, status_code=200, payload=None):
+            self.status_code = status_code
+            self.payload = payload or {
+                "candidates": [{"content": {"parts": [{
+                    "text": '[{"description":"Concrete footing","unit":"m3","quantity":3}]'
+                }]}}]
+            }
+            self.closed = False
+
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                raise requests.HTTPError("service unavailable", response=self)
+
+        def json(self):
+            return self.payload
+
+        def close(self):
+            self.closed = True
+
+    responses = [Response(503), Response(200)]
+    calls = []
+    def fake_post(*args, **kwargs):
+        calls.append(1)
+        return responses.pop(0)
+
+    monkeypatch.setattr(import_service.requests, "post", fake_post)
+    monkeypatch.setattr(import_service.time, "sleep", lambda seconds: None)
+    rows = analyze_drawing_page_with_gemini(
+        b"\\x89PNG\\r\\n\\x1a\\nimage", "test-key"
+    )
+    assert len(calls) == 2
+    assert rows[0]["quantity"] == 3
+
+
+def test_gemini_stops_after_three_503_responses(monkeypatch):
+    import requests
+
+    class Response:
+        status_code = 503
+        def raise_for_status(self):
+            raise requests.HTTPError("service unavailable", response=self)
+        def close(self):
+            pass
+        def json(self):
+            return {"error": {"message": "backend overloaded"}}
+
+    calls = []
+    monkeypatch.setattr(import_service.requests, "post", lambda *args, **kwargs: (calls.append(1) or Response()))
+    monkeypatch.setattr(import_service.time, "sleep", lambda seconds: None)
+    with pytest.raises(RuntimeError, match=r"HTTP 503"):
+        analyze_drawing_page_with_gemini(b"\\x89PNG\\r\\n\\x1a\\nimage", "test-key")
+    assert len(calls) == 3
+
+
 def test_gemini_http_error_exposes_safe_provider_diagnostic(monkeypatch):
     import requests
 
