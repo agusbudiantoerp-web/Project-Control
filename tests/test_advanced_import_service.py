@@ -209,7 +209,7 @@ def test_gemini_http_error_exposes_safe_provider_diagnostic(monkeypatch):
             raise requests.HTTPError("403 Client Error", response=self)
 
     monkeypatch.setattr(import_service.requests, "post", lambda *args, **kwargs: Response())
-    with pytest.raises(RuntimeError, match=r"HTTP 403\\): API key lacks access") as error:
+    with pytest.raises(RuntimeError, match=r"HTTP 403\): API key lacks access") as error:
         analyze_drawing_page_with_gemini(b"\x89PNG\r\n\x1a\nimage", "secret-key")
     assert "secret-key" not in str(error.value)
 
@@ -222,7 +222,7 @@ def test_gemini_timeout_has_actionable_diagnostic(monkeypatch):
 
     monkeypatch.setattr(import_service.requests, "post", fail_post)
     with pytest.raises(RuntimeError, match="timed out after 120 seconds"):
-        analyze_drawing_page_with_gemini(b"\\x89PNG\\r\\n\\x1a\\nimage", "test-key")
+        analyze_drawing_page_with_gemini(b"\x89PNG\r\n\x1a\nimage", "test-key")
 
 
 def test_gemini_drawing_response_becomes_pending_review_rows(monkeypatch):
