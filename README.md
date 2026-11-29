@@ -14,7 +14,7 @@ Integrated Streamlit workspace for project execution control, portfolio governan
 - Risk exposure matrix, WBS/activity traceability, persistent mitigation execution tracker, append-only mitigation change history and cross-register governance view
 - Recovery scenario comparison and resource-based recovery estimates
 - Executive action register with optional risk-ID links, audit events and escalation review
-- Portfolio command center, snapshot monitoring, portfolio-wide risk aggregation by currency, cross-project shared-resource capacity checks, currency-safe portfolio cost/cashflow analysis, COO executive decision brief and executive reporting
+- Portfolio command center, snapshot monitoring, portfolio-wide risk aggregation by currency, cross-project shared-resource capacity checks, currency-safe portfolio cost/cashflow analysis, COO executive decision brief, portfolio cash-requirement scenario and executive reporting
 - Historical KPI snapshot store, next-snapshot dataset export, chronological Random Forest baseline evaluation and trend-based early warning
 - Telegram executive reporting and authorized-chat PDF document intake (requires explicit bot configuration and user action)
 - Saved-workspace AI Project Advisor using Groq or Gemini, with explicit data-sharing consent and evidence-only context
