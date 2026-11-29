@@ -4,6 +4,7 @@ import ai_project_control.advanced_import_service as import_service
 
 from ai_project_control.advanced_import_service import (
     analyze_drawing_page_with_gemini,
+    analyze_drawing_page_with_groq,
     import_xer_to_workspace,
     list_xer_source_projects,
     list_project_wbs_ids,
@@ -192,6 +193,30 @@ def test_xer_import_preserves_parent_reference_when_export_omits_external_root()
     assert any("EXTERNAL-ROOT" in item or "external_parent_wbs_id" in item
                for item in prepared["limitations"])
 
+
+def test_groq_vision_returns_normalized_pending_review_rows(monkeypatch):
+    class Response:
+        def raise_for_status(self):
+            pass
+        def json(self):
+            return {"choices": [{"message": {"content":
+                '{"items":[{"description":"Concrete footing","unit":"m3","quantity":3,"confidence":"High"}]}'
+            }}]}
+
+    captured = {}
+    def fake_post(url, **kwargs):
+        captured["url"] = url
+        captured["kwargs"] = kwargs
+        return Response()
+
+    monkeypatch.setattr(import_service.requests, "post", fake_post)
+    rows = analyze_drawing_page_with_groq(b"\x89PNG\r\n\x1a\nimage", "groq-secret")
+    assert captured["url"].endswith("/chat/completions")
+    assert captured["kwargs"]["json"]["model"] == "qwen/qwen3.8-27b"
+    assert captured["kwargs"]["headers"]["Authorization"] == "Bearer groq-secret"
+    assert rows[0]["description"] == "Concrete footing"
+    assert rows[0]["review_status"] == "PENDING_REVIEW"
+    assert rows[0]["quantity"] == 3
 
 def test_gemini_retries_transient_503_then_succeeds(monkeypatch):
     import requests
