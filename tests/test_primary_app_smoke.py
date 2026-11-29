@@ -4,6 +4,8 @@ from pathlib import Path
 import pytest
 from streamlit.testing.v1 import AppTest
 
+from ai_project_control.project_store import ProjectStore
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -46,3 +48,41 @@ def test_primary_backup_and_restore_page_starts_without_exception(tmp_path, monk
 
 def test_primary_ai_project_advisor_page_starts_without_exception(tmp_path, monkeypatch):
     _run_page(ROOT / "pages" / "09_AI_Project_Advisor.py", tmp_path, monkeypatch)
+
+
+
+def _seed_minimal_project(database_path):
+    store = ProjectStore(database_path)
+    store.save_dataset("SMOKE-PROJECT", "project_master", [{
+        "project_id": "SMOKE-PROJECT",
+        "project_name": "Smoke Test Project",
+        "currency": "IDR",
+        "BAC": 1000000,
+    }])
+    store.close()
+
+
+def test_integrated_project_dashboard_renders_with_saved_project(tmp_path, monkeypatch):
+    database_path = tmp_path / "workspace.sqlite3"
+    monkeypatch.setenv("PROJECT_CONTROL_DB", str(database_path))
+    _seed_minimal_project(database_path)
+    app = AppTest.from_file(
+        str(ROOT / "pages" / "10_Integrated_Project_Control_Dashboard.py"),
+        default_timeout=45,
+    ).run()
+    submit = next(button for button in app.button if button.label == "Generate integrated project view")
+    submit.click().run()
+    assert not app.exception, "\n".join(str(error.message) for error in app.exception)
+
+
+def test_coo_cockpit_renders_portfolio_cash_requirement_controls(tmp_path, monkeypatch):
+    database_path = tmp_path / "workspace.sqlite3"
+    monkeypatch.setenv("PROJECT_CONTROL_DB", str(database_path))
+    _seed_minimal_project(database_path)
+    app = AppTest.from_file(
+        str(ROOT / "pages" / "06_Saved_Portfolio_COO_Cockpit.py"),
+        default_timeout=45,
+    ).run()
+    load = next(button for button in app.button if button.label == "Load saved portfolio")
+    load.click().run()
+    assert not app.exception, "\n".join(str(error.message) for error in app.exception)
