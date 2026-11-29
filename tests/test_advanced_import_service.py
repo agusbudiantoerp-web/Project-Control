@@ -733,3 +733,24 @@ def test_xer_import_filters_wbs_rows_to_selected_source_project():
     )
     assert [row["wbs_id"] for row in prepared["wbs"]] == ["W1"]
     assert [row["source_task_id"] for row in prepared["activities"]] == ["T1", "T2"]
+
+
+def test_drawing_takeoff_normalizes_dimension_evidence_conservatively():
+    rows = import_service._normalize_drawing_takeoff_response(
+        '[{"item_code":"C-01","description":"Concrete footing","unit":"m3",'
+        '"quantity":12.5,"dimensions":"2.5 m x 2.0 m x 2.5 m",'
+        '"quantity_formula":"2.5 x 2.0 x 2.5","dimension_check":"PASS",'
+        '"drawing_reference":"Grid A1 / Detail S-02","confidence":"High"}]',
+        "TestProvider",
+    )
+    assert rows[0]["dimensions"] == "2.5 m x 2.0 m x 2.5 m"
+    assert rows[0]["quantity_formula"] == "2.5 x 2.0 x 2.5"
+    assert rows[0]["dimension_check"] == "PASS"
+    assert rows[0]["drawing_reference"] == "Grid A1 / Detail S-02"
+
+    missing_dimensions = import_service._normalize_drawing_takeoff_response(
+        '[{"description":"Unverified item","unit":"m","quantity":10,'
+        '"dimension_check":"PASS"}]',
+        "TestProvider",
+    )
+    assert missing_dimensions[0]["dimension_check"] == "REVIEW"
