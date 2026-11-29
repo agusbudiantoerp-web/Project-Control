@@ -40,10 +40,13 @@ if submitted:
             as_of_period=as_of_period.strip() or None,
             as_of_date=as_of_date,
         )
+        st.session_state["integrated_project_dashboard_result"] = result
     except (TypeError, ValueError, OSError) as exc:
         st.error("Integrated dashboard could not be generated: " + str(exc))
         st.stop()
 
+result = st.session_state.get("integrated_project_dashboard_result")
+if result and result.get("project_id") == selected_project:
     project = result["project"]
     evm = result["evm"]
     cost = result["cost_forecast"]
@@ -55,7 +58,7 @@ if submitted:
     st.markdown(
         f'<div class="pc-status-strip"><span><i></i> PROJECT: {result["project_name"]}</span>'
         f'<span>DATA QUALITY: {result["validation"]["status"]}</span>'
-        f'<span>AS OF: {as_of_date.isoformat()}</span></div>',
+        f'<span>AS OF: {schedule.get("as_of_date", "not set")}</span></div>',
         unsafe_allow_html=True,
     )
     st.subheader("Executive performance snapshot")
