@@ -10,6 +10,7 @@ import base64
 import json
 import math
 import re
+import time
 from typing import Any
 
 import requests
@@ -410,6 +411,26 @@ def import_xer_to_workspace(
     return {**prepared, "saved": saved, "status": "COMMITTED"}
 
 
+def _post_gemini_with_503_retry(endpoint: str, *, headers: dict[str, str], payload: dict[str, Any], timeout: float):
+    """Retry transient Gemini capacity errors a small, bounded number of times."""
+    for attempt in range(3):
+        response = requests.post(
+            endpoint, headers=headers, json=payload, timeout=timeout, stream=True
+        )
+        try:
+            response.raise_for_status()
+            return response
+        except requests.HTTPError as exc:
+            status_code = getattr(getattr(exc, "response", None), "status_code", None)
+            close_response = getattr(response, "close", None)
+            if callable(close_response):
+                close_response()
+            if status_code != 503 or attempt >= 2:
+                raise
+            time.sleep(2 ** attempt)
+    raise RuntimeError("Gemini request retry loop ended unexpectedly")
+
+
 def analyze_drawing_page_with_gemini(
     image_bytes: bytes,
     api_key: str,
@@ -452,23 +473,23 @@ def analyze_drawing_page_with_gemini(
     )
     endpoint = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
     try:
-        response = requests.post(
+        request_payload = {
+            "contents": [{
+                "parts": [
+                    {"text": prompt},
+                    {"inline_data": {
+                        "mime_type": "image/png",
+                        "data": base64.b64encode(bytes(image_bytes)).decode("ascii"),
+                    }},
+                ],
+            }],
+            "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json"},
+        }
+        response = _post_gemini_with_503_retry(
             endpoint,
             headers={"x-goog-api-key": api_key.strip()},
-            json={
-                "contents": [{
-                    "parts": [
-                        {"text": prompt},
-                        {"inline_data": {
-                            "mime_type": "image/png",
-                            "data": base64.b64encode(bytes(image_bytes)).decode("ascii"),
-                        }},
-                    ],
-                }],
-                "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json"},
-            },
+            payload=request_payload,
             timeout=numeric_timeout,
-            stream=True,
         )
         try:
             response.raise_for_status()
