@@ -702,3 +702,89 @@ def analyze_drawing_page_with_groq(
     except (KeyError, IndexError, TypeError, ValueError, AttributeError):
         raise RuntimeError("Groq drawing analysis failed: provider response was invalid, incomplete, or exceeded the response limit.") from None
     return _normalize_drawing_takeoff_response(raw_text, "Groq")
+
+def analyze_drawing_page_with_qwen(
+    image_bytes: bytes,
+    api_key: str,
+    *,
+    model: str = "qwen3-vl-plus",
+    timeout: float = 120,
+) -> list[dict[str, Any]]:
+    """Create a conservative BOQ takeoff draft using Alibaba Cloud Qwen Vision."""
+    if not isinstance(image_bytes, (bytes, bytearray)) or not image_bytes:
+        raise ValueError("Drawing page image is empty")
+    if len(image_bytes) > MAX_DRAWING_IMAGE_BYTES:
+        raise ValueError("Drawing page image exceeds the 12 MB limit")
+    if not isinstance(api_key, str) or not api_key.strip():
+        raise ValueError("DASHSCOPE_API_KEY is required for Qwen drawing analysis")
+    if not isinstance(model, str) or not re.fullmatch(r"[A-Za-z0-9._-]+", model.strip()):
+        raise ValueError("Qwen vision model name is invalid")
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not math.isfinite(float(timeout)) or float(timeout) <= 0:
+        raise ValueError("timeout must be a finite positive number")
+    if not bytes(image_bytes).startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+        raise ValueError("Drawing page must be a PNG image.")
+
+    prompt = (
+        "You are a senior construction quantity surveyor reviewing one engineering drawing page. "
+        "Extract only BOQ items whose dimensions, counts, schedules or quantities are explicitly visible. "
+        "Read drawing notes, dimensions, section markers and schedules carefully. Do not infer a scale "
+        "or invent dimensions, thicknesses, lengths or quantities. If a required dimension is missing, "
+        "set quantity to null and explain what must be measured. Return ONLY a JSON object with one key "
+        "named items whose value is an array. Each item must have keys discipline,item_code,description,"
+        "unit,quantity,measurement_method,confidence,assumptions. Use SI units where supported. "
+        "Confidence must be High, Medium or Low. Every quantity is a draft requiring human QS verification."
+    )
+    encoded = base64.b64encode(bytes(image_bytes)).decode("ascii")
+    endpoint = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions"
+    try:
+        response = requests.post(
+            endpoint,
+            headers={"Authorization": f"Bearer {api_key.strip()}", "Content-Type": "application/json"},
+            json={
+                "model": model.strip(),
+                "messages": [{
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": prompt},
+                        {"type": "image_url", "image_url": {
+                            "url": f"data:image/png;base64,{encoded}"
+                        }},
+                    ],
+                }],
+                "temperature": 0.1,
+                "max_tokens": 4096,
+                "response_format": {"type": "json_object"},
+            },
+            timeout=float(timeout),
+        )
+        response.raise_for_status()
+        payload = response.json()
+        raw_text = payload["choices"][0]["message"]["content"]
+        if not isinstance(raw_text, str) or len(raw_text) > MAX_GEMINI_RESPONSE_CHARS:
+            raise ValueError("Qwen drawing response exceeds the supported output limit")
+    except requests.HTTPError as exc:
+        error_response = getattr(exc, "response", None)
+        status_code = getattr(error_response, "status_code", None)
+        provider_message = ""
+        if error_response is not None:
+            try:
+                error_payload = error_response.json()
+                error_data = error_payload.get("error", {}) if isinstance(error_payload, dict) else {}
+                if isinstance(error_data, dict):
+                    provider_message = str(error_data.get("message") or error_data.get("code") or "")
+            except (ValueError, TypeError, AttributeError):
+                pass
+        provider_message = " ".join(provider_message.replace(api_key.strip(), "[REDACTED]").split())[:500]
+        detail = f": {provider_message}" if provider_message else ""
+        status_label = f"HTTP {status_code}" if status_code else "HTTP request rejected"
+        raise RuntimeError(f"Alibaba Qwen drawing analysis failed ({status_label}){detail}") from None
+    except requests.Timeout:
+        raise RuntimeError(f"Alibaba Qwen drawing analysis failed: request timed out after {float(timeout):g} seconds.") from None
+    except requests.ConnectionError:
+        raise RuntimeError("Alibaba Qwen drawing analysis failed: cannot connect to Alibaba Cloud Model Studio. Check internet access and API region.") from None
+    except requests.RequestException:
+        raise RuntimeError("Alibaba Qwen drawing analysis failed: network request error.") from None
+    except (KeyError, IndexError, TypeError, ValueError, AttributeError):
+        raise RuntimeError("Alibaba Qwen drawing analysis failed: provider response was invalid or exceeded the response limit.") from None
+    return _normalize_drawing_takeoff_response(raw_text, "Alibaba Qwen")
+
