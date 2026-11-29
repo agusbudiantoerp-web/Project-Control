@@ -1,6 +1,9 @@
 """Portfolio COO cockpit reading all projects saved in the local workspace."""
 import json
+import pandas as pd
 import streamlit as st
+
+from ai_project_control.dated_cashflow_forecast import build_dated_cashflow_forecast
 
 from ai_project_control.ui_theme import apply_project_control_theme
 
@@ -19,6 +22,12 @@ with st.form("portfolio_cockpit_form"):
 if submitted:
     try:
         result = build_saved_portfolio_report(database_path, as_of_period=period.strip() or None, language=language, as_of_date=as_of_date.strip() or None)
+        st.session_state["saved_coo_portfolio_result"] = result
+    except (TypeError, ValueError, OSError) as exc:
+        st.error("Portfolio could not be loaded: " + str(exc))
+
+result = st.session_state.get("saved_coo_portfolio_result")
+if result:
         summary = result["scorecard"]["summary"]
         st.subheader("Portfolio overview")
         cols = st.columns(5)
@@ -104,7 +113,86 @@ if submitted:
         if finance["unassessed_projects"]:
             st.warning("Some project financial positions cannot be assessed from saved records.")
             st.dataframe(finance["unassessed_projects"], use_container_width=True, hide_index=True)
+
         st.caption("Actual cost is summed from saved actual-cost records; projects without actual-cost evidence remain unassessed. Currency totals are never combined or converted.")
+
+        st.subheader("Portfolio cash requirement scenario")
+        st.caption("Masukkan saldo awal kas per mata uang yang sudah direkonsiliasi, lalu transaksi lintas proyek. Saldo awal adalah kas portfolio, bukan alokasi kas per proyek. Skenario ini tidak disimpan sebagai ledger.")
+        portfolio_project_ids = [item["project_id"] for item in result["projects"]]
+        opening_editor = st.data_editor(
+            pd.DataFrame(columns=["currency", "opening_balance"]),
+            num_rows="dynamic",
+            use_container_width=True,
+            key="coo_cash_openings_editor",
+            column_config={
+                "currency": st.column_config.TextColumn("Currency code"),
+                "opening_balance": st.column_config.NumberColumn("Reconciled opening cash"),
+            },
+        )
+        transaction_editor = st.data_editor(
+            pd.DataFrame(columns=["transaction_id", "date", "project_id", "currency", "direction", "amount", "status", "description"]),
+            num_rows="dynamic",
+            use_container_width=True,
+            key="coo_cash_transactions_editor",
+            column_config={
+                "date": st.column_config.DateColumn("Transaction date", format="YYYY-MM-DD"),
+                "project_id": st.column_config.SelectboxColumn("Project", options=portfolio_project_ids),
+                "currency": st.column_config.TextColumn("Currency code"),
+                "direction": st.column_config.SelectboxColumn("Flow", options=["INFLOW", "OUTFLOW"]),
+                "amount": st.column_config.NumberColumn("Amount", min_value=0.01),
+                "status": st.column_config.SelectboxColumn("Record type", options=["ACTUAL", "FORECAST"]),
+            },
+        )
+        if st.button("Calculate portfolio cash requirement", key="coo_cashflow_calculate"):
+            try:
+                opening_rows = opening_editor.where(pd.notna(opening_editor), None).to_dict(orient="records")
+                opening_cash = {
+                    str(row.get("currency", "")).strip().upper(): row.get("opening_balance")
+                    for row in opening_rows
+                    if str(row.get("currency", "")).strip()
+                }
+                if not opening_cash:
+                    raise ValueError("Tambahkan minimal satu saldo awal kas per mata uang.")
+                cash_rows = []
+                for row in transaction_editor.where(pd.notna(transaction_editor), None).to_dict(orient="records"):
+                    if not row.get("transaction_id"):
+                        continue
+                    raw_date = row.get("date")
+                    cash_rows.append({
+                        "transaction_id": str(row["transaction_id"]).strip(),
+                        "date": raw_date.isoformat() if hasattr(raw_date, "isoformat") else str(raw_date),
+                        "project_id": row.get("project_id"),
+                        "currency": row.get("currency"),
+                        "direction": row.get("direction"),
+                        "amount": row.get("amount"),
+                        "status": row.get("status"),
+                        "description": row.get("description") or "",
+                    })
+                cash_result = build_dated_cashflow_forecast(cash_rows, opening_cash)
+                st.session_state["coo_cashflow_scenario_result"] = cash_result
+            except (TypeError, ValueError, KeyError) as exc:
+                st.error("Portfolio cash requirement could not be calculated: " + str(exc))
+        cash_result = st.session_state.get("coo_cashflow_scenario_result")
+        if cash_result:
+            for currency_code, cash_view in cash_result["by_currency"].items():
+                st.markdown(f"#### {currency_code} liquidity outlook")
+                cash_cols = st.columns(3)
+                cash_cols[0].metric("Closing balance", f"{cash_view['closing_balance']:,.2f}")
+                cash_cols[1].metric("Minimum balance", f"{cash_view['minimum_projected_balance']:,.2f}")
+                cash_cols[2].metric("Transactions", cash_result["transaction_count"])
+                if cash_view["negative_balance_dates"]:
+                    st.error("Projected cash deficit dates: " + ", ".join(cash_view["negative_balance_dates"]))
+                daily_view = pd.DataFrame(cash_view["daily_timeline"])
+                if not daily_view.empty:
+                    st.line_chart(daily_view.set_index("date")[["closing_balance"]], use_container_width=True)
+                if cash_view["project_summary"]:
+                    st.dataframe(pd.DataFrame(cash_view["project_summary"]), use_container_width=True, hide_index=True)
+            st.download_button(
+                "Download portfolio cash requirement JSON",
+                data=json.dumps(cash_result, indent=2, ensure_ascii=False, default=str),
+                file_name="portfolio_cash_requirement_scenario.json",
+                mime="application/json",
+            )
 
         st.subheader("Project resource loading and capacity")
         for item in result["resource_loading"]:
