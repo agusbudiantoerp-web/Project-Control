@@ -59,6 +59,10 @@ def _seed_minimal_project(database_path):
         "currency": "IDR",
         "BAC": 1000000,
     }])
+    store.save_dataset("SMOKE-PROJECT", "activities", [
+        {"project_id": "SMOKE-PROJECT", "activity_id": "SMOKE-A1", "duration_days": 3, "predecessors": ""},
+        {"project_id": "SMOKE-PROJECT", "activity_id": "SMOKE-A2", "duration_days": 2, "predecessors": "SMOKE-A1"},
+    ])
     store.close()
 
 
