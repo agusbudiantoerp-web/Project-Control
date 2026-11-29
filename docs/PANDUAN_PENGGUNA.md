@@ -253,3 +253,18 @@ Konfigurasikan `GROQ_API_KEY` atau `GEMINI_API_KEY` melalui environment variable
 Urutan impor yang disarankan: Project Master → WBS → Activities → BOQ → Resources → Progress → Actual Cost → Risk dan register lainnya. Isi `activity_id`, `wbs_id`, dan `boq_id` bila tersedia di sumber. Sistem memeriksa referensi silang terhadap data proyek yang sudah tersimpan sebelum impor CSV/XLSX dikomit. Bila hubungan tidak cocok, impor ditolak dan data lama tetap dipertahankan.
 
 Untuk progres, gunakan satu tingkat pencatatan per aktivitas dan periode: satu baris total aktivitas, atau beberapa baris rincian BOQ. Jangan mencampur keduanya. Bila memakai rincian BOQ, kombinasi Activity ID + BOQ ID + periode harus unik. Lihat `docs/PROJECT_DATA_IMPORT_WORKFLOW.md` untuk aturan lengkap.
+
+## Integrated Project Control Dashboard
+
+1. Buka **Integrated Project Control Dashboard** dari halaman Home atau sidebar.
+2. Pilih Project ID yang sudah memiliki Project Master dan tekan **Generate integrated project view**.
+3. Tab **Performance & S-Curve** menampilkan PV, EV, AC, SPI, CPI, EAC, ETC, VAC dan kurva kumulatif per periode. Pastikan mode pencatatan proyek (period delta atau cumulative snapshot) sesuai dengan sumber.
+4. Tab **Schedule Intelligence** menampilkan early/late dates, total float, critical path, Gantt relatif dan early warning. Gantt menggunakan offset CPM; kalender kerja, hari libur dan kalender native Primavera tetap harus diverifikasi.
+5. Tab **Cost & Risk** menampilkan skenario EAC dan Monte Carlo biaya dari risk register yang tersimpan. P80 contingency bukan cadangan yang disetujui.
+6. Tab **BOQ & Resources** menampilkan hubungan BOQ, WBS, aktivitas, jumlah dan kapasitas resource. Hubungan hanya dianggap valid jika ID proyek sesuai.
+7. Tab **Cash Flow** dapat dipakai untuk membangun skenario arus kas bertanggal dari saldo awal yang sudah direkonsiliasi dan transaksi ACTUAL/FORECAST. Skenario ini tidak otomatis disimpan sebagai ledger dan tidak disimpulkan dari AC.
+8. Tab **Data & Methodology** menampilkan jumlah sumber data, hasil validasi dan batasan perhitungan.
+
+### Drawing-to-BOQ dimension evidence
+
+Pada halaman **Primavera P6 & Drawing-to-BOQ Intake**, pilih Gemini atau Groq, berikan persetujuan eksplisit untuk mengirim halaman gambar, lalu periksa kolom dimensions, quantity_formula, dimension_check, drawing_reference, measurement_method, confidence dan assumptions. dimension_check adalah indikator awal AI, bukan persetujuan engineering. Kuantitas, skala, satuan, metode ukur dan referensi gambar tetap harus diverifikasi oleh quantity surveyor. Pemetaan WBS wajib valid; Activity ID harus cocok dengan WBS jika keduanya tersedia. Unit rate dan amount tetap kosong sampai disediakan dan disetujui secara terpisah.
