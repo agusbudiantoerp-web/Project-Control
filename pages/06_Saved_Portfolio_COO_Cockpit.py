@@ -27,6 +27,32 @@ if submitted:
             col.metric(label, value)
         st.subheader("Project scorecard")
         st.dataframe(result["scorecard"]["projects"], use_container_width=True, hide_index=True)
+        assessed_projects = [
+            row for row in result["scorecard"]["projects"]
+            if row.get("performance_score") is not None
+        ]
+        if assessed_projects:
+            try:
+                import plotly.express as px
+                score_frame = __import__("pandas").DataFrame(assessed_projects)
+                score_fig = px.bar(
+                    score_frame,
+                    x="project_id",
+                    y="performance_score",
+                    color="status",
+                    hover_data=["project_name", "schedule_state", "cost_state", "SPI", "CPI"],
+                    title="Project performance score — SPI / CPI",
+                    labels={"project_id": "Project", "performance_score": "Score (0–100)"},
+                )
+                score_fig.update_layout(
+                    paper_bgcolor="rgba(0,0,0,0)",
+                    plot_bgcolor="rgba(0,0,0,0)",
+                    font_color="#f7f0ff",
+                    legend_title_text="Assessment",
+                )
+                st.plotly_chart(score_fig, use_container_width=True)
+            except ImportError:
+                st.caption("Plotly is not installed; scorecard remains available in the table above.")
         st.subheader("Budget at completion by currency")
         st.dataframe([{"Currency": k, "BAC total": v} for k, v in summary["budget_by_currency"].items()],
                      use_container_width=True, hide_index=True)
