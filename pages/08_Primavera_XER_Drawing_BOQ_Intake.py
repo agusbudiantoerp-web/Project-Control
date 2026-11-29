@@ -13,6 +13,7 @@ from ai_project_control.ui_theme import apply_project_control_theme
 from ai_project_control.advanced_import_service import (
     analyze_drawing_page_with_gemini,
     analyze_drawing_page_with_groq,
+    analyze_drawing_page_with_qwen,
     MAX_DRAWING_IMAGE_BYTES,
     import_xer_to_workspace,
     list_xer_source_projects,
@@ -249,11 +250,11 @@ with st.expander("B. Drawing PDF → Gemini takeoff → reviewed BOQ draft", exp
 
                     provider = st.selectbox(
                         "AI provider untuk Drawing-to-BOQ",
-                        options=["Gemini", "Groq"],
-                        help="Groq menggunakan model vision Qwen 3.8 27B. API key disimpan di environment variable atau Streamlit secrets.",
+                        options=["Gemini", "Groq", "Qwen Alibaba"],
+                        help="Gemini: Google AI. Groq: Qwen Vision melalui Groq API. Qwen Alibaba: Qwen3-VL-Plus melalui Alibaba Cloud Model Studio.",
                         key="pc_drawing_ai_provider",
                     )
-                    secret_name = "GEMINI_API_KEY" if provider == "Gemini" else "GROQ_API_KEY"
+                    secret_name = {"Gemini": "GEMINI_API_KEY", "Groq": "GROQ_API_KEY", "Qwen Alibaba": "DASHSCOPE_API_KEY"}[provider]
                     api_key = os.getenv(secret_name, "")
                     if not api_key:
                         try:
@@ -266,7 +267,7 @@ with st.expander("B. Drawing PDF → Gemini takeoff → reviewed BOQ draft", exp
                     )
                     consent_nonce = st.session_state.get(consent_nonce_key, 0)
                     consent_key = f"{consent_nonce_key}_{consent_nonce}"
-                    provider_label = "Google Gemini" if provider == "Gemini" else "Groq (Qwen Vision)"
+                    provider_label = {"Gemini": "Google Gemini", "Groq": "Groq (Qwen Vision)", "Qwen Alibaba": "Alibaba Cloud Qwen3-VL-Plus"}[provider]
                     consent = st.checkbox(
                         f"Saya menyetujui halaman gambar terpilih dikirim ke {provider_label} untuk membuat draft takeoff.",
                         key=consent_key,
@@ -282,8 +283,10 @@ with st.expander("B. Drawing PDF → Gemini takeoff → reviewed BOQ draft", exp
                     ):
                         if provider == "Gemini":
                             rows = analyze_drawing_page_with_gemini(image_bytes, api_key)
-                        else:
+                        elif provider == "Groq":
                             rows = analyze_drawing_page_with_groq(image_bytes, api_key)
+                        else:
+                            rows = analyze_drawing_page_with_qwen(image_bytes, api_key)
                         st.session_state[analyze_key] = {
                             "signature": file_signature,
                             "page": int(page_number),
@@ -320,7 +323,7 @@ with st.expander("B. Drawing PDF → Gemini takeoff → reviewed BOQ draft", exp
                             use_container_width=True,
                             hide_index=True,
                             num_rows="dynamic",
-                            key=f"pc_gemini_editor_{target_project}_{file_signature[:10]}_{page_number}",
+                            key=f"pc_{provider.lower().replace(' ', '-')}_editor_{target_project}_{file_signature[:10]}_{page_number}",
                             column_config={
                                 "wbs_id": st.column_config.SelectboxColumn(
                                     "WBS mapping", options=valid_wbs_ids, required=True
@@ -337,7 +340,7 @@ with st.expander("B. Drawing PDF → Gemini takeoff → reviewed BOQ draft", exp
                             "asumsi dan confidence terhadap gambar sumber. Set review_status menjadi VERIFIED "
                             "hanya setelah pemeriksaan quantity surveyor."
                         )
-                        verified_nonce_key = f"pc_gemini_verified_nonce_{target_project}_{file_signature[:10]}_{page_number}"
+                        verified_nonce_key = f"pc_{provider.lower().replace(' ', '-')}_verified_nonce_{target_project}_{file_signature[:10]}_{page_number}"
                         verified_nonce = st.session_state.get(verified_nonce_key, 0)
                         verified = st.checkbox(
                             "Saya telah memeriksa semua baris dan menyetujui penyimpanan BOQ draft.",
@@ -346,7 +349,7 @@ with st.expander("B. Drawing PDF → Gemini takeoff → reviewed BOQ draft", exp
                         if st.button(
                             "Save reviewed BOQ draft to Project Workspace",
                             disabled=not verified or edited.empty or not valid_wbs_ids,
-                            key="pc_gemini_save_button",
+                            key=f"pc_{provider.lower().replace(' ', '-')}_save_button",
                         ):
                             boq_rows = []
                             errors = []
@@ -396,7 +399,7 @@ with st.expander("B. Drawing PDF → Gemini takeoff → reviewed BOQ draft", exp
                                     "quantity": quantity,
                                     "unit_rate": None,
                                     "amount": None,
-                                    "source_format": "GEMINI_DRAWING_TAKEOFF_DRAFT",
+                                    "source_format": f"{provider.upper().replace(' ', '_')}_DRAWING_TAKEOFF_DRAFT",
                                     "drawing_sha256": file_signature,
                                     "drawing_page": int(page_number),
                                     "measurement_method": _text_cell(row.get("measurement_method", "")),
