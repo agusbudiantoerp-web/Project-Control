@@ -211,7 +211,7 @@ def test_qwen_alibaba_vision_returns_normalized_pending_review_rows(monkeypatch)
         return Response()
 
     monkeypatch.setattr(import_service.requests, "post", fake_post)
-    rows = analyze_drawing_page_with_qwen(b"\\x89PNG\\r\\n\\x1a\\nimage", "dashscope-secret")
+    rows = analyze_drawing_page_with_qwen(b"\x89PNG\r\n\x1a\nimage", "dashscope-secret")
     assert captured["url"] == "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions"
     assert captured["kwargs"]["json"]["model"] == "qwen3-vl-plus"
     assert captured["kwargs"]["headers"]["Authorization"] == "Bearer dashscope-secret"
