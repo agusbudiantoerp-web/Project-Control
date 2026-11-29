@@ -12,6 +12,7 @@ from ai_project_control.ui_theme import apply_project_control_theme
 
 from ai_project_control.advanced_import_service import (
     analyze_drawing_page_with_gemini,
+    analyze_drawing_page_with_groq,
     MAX_DRAWING_IMAGE_BYTES,
     import_xer_to_workspace,
     list_xer_source_projects,
@@ -246,10 +247,17 @@ with st.expander("B. Drawing PDF → Gemini takeoff → reviewed BOQ draft", exp
                         raise ValueError("Hasil render halaman melebihi batas 12 MB; gunakan PDF dengan resolusi lebih rendah.")
                     st.image(image_bytes, caption=f"Preview halaman {page_number} — {pdf_file_name}", use_container_width=True)
 
-                    api_key = os.getenv("GEMINI_API_KEY", "")
+                    provider = st.selectbox(
+                        "AI provider untuk Drawing-to-BOQ",
+                        options=["Gemini", "Groq"],
+                        help="Groq menggunakan model vision Qwen 3.8 27B. API key disimpan di environment variable atau Streamlit secrets.",
+                        key="pc_drawing_ai_provider",
+                    )
+                    secret_name = "GEMINI_API_KEY" if provider == "Gemini" else "GROQ_API_KEY"
+                    api_key = os.getenv(secret_name, "")
                     if not api_key:
                         try:
-                            api_key = str(st.secrets.get("GEMINI_API_KEY", ""))
+                            api_key = str(st.secrets.get(secret_name, ""))
                         except Exception:
                             api_key = ""
                     consent_nonce_key = (
@@ -258,27 +266,31 @@ with st.expander("B. Drawing PDF → Gemini takeoff → reviewed BOQ draft", exp
                     )
                     consent_nonce = st.session_state.get(consent_nonce_key, 0)
                     consent_key = f"{consent_nonce_key}_{consent_nonce}"
+                    provider_label = "Google Gemini" if provider == "Gemini" else "Groq (Qwen Vision)"
                     consent = st.checkbox(
-                        "Saya menyetujui halaman gambar terpilih dikirim ke Google Gemini untuk membuat draft takeoff.",
+                        f"Saya menyetujui halaman gambar terpilih dikirim ke {provider_label} untuk membuat draft takeoff.",
                         key=consent_key,
                     )
                     if not api_key:
-                        st.warning("Konfigurasikan GEMINI_API_KEY melalui environment variable atau Streamlit secrets.")
+                        st.warning(f"Konfigurasikan {secret_name} melalui environment variable atau Streamlit secrets.")
                     analyze_key = f"pc_gemini_takeoff_{target_project}"
                     file_signature = hashlib.sha256(pdf_bytes).hexdigest()
                     if st.button(
-                        "Analyze selected page with Gemini",
+                        f"Analyze selected page with {provider}",
                         disabled=not (consent and api_key),
                         key="pc_gemini_analyze_button",
                     ):
-                        rows = analyze_drawing_page_with_gemini(image_bytes, api_key)
+                        if provider == "Gemini":
+                            rows = analyze_drawing_page_with_gemini(image_bytes, api_key)
+                        else:
+                            rows = analyze_drawing_page_with_groq(image_bytes, api_key)
                         st.session_state[analyze_key] = {
                             "signature": file_signature,
                             "page": int(page_number),
                             "rows": rows,
                         }
                         st.session_state[consent_nonce_key] = consent_nonce + 1
-                        st.success("Draft takeoff diterima. Periksa dan edit setiap baris sebelum disimpan.")
+                        st.success(f"Draft takeoff dari {provider_label} diterima. Periksa dan edit setiap baris sebelum disimpan.")
 
                     draft_state = st.session_state.get(analyze_key)
                     if (
