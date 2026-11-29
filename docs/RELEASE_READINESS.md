@@ -669,3 +669,36 @@ Automated CI is green, but this is not a production sign-off. Complete and recor
 6. Security and architecture review before hosted multi-user use: authentication, role-based authorization, shared durable database, protected backups, secret management and monitoring.
 
 Do not merge PR #4 or label the system production-ready until the applicable acceptance gates are complete and accepted by the project owner.
+
+
+## Release evidence update — 2026-11-29
+
+Candidate branch: `ai-project-control-release-candidate`  
+Verified code commit: `e5f78840eead9ee997fda52846d04bfd8ef8585e`
+
+### GitHub Actions evidence on the same candidate commit
+
+- **AI Project Control CI** — passed; compile check, integrated module imports, and 201 integrated engine tests. Run: https://github.com/agusbudiantoerp-web/Project-Control/actions/runs/46260792069
+- **AI Project Control automated tests** — passed; 201 deterministic engine tests. Run: https://github.com/agusbudiantoerp-web/Project-Control/actions/runs/46260792047
+- **Project Control focused tests** — passed; 563 focused tests and the complete repository suite: **803 passed in 10.69 seconds**. Run: https://github.com/agusbudiantoerp-web/Project-Control/actions/runs/46260792024
+
+All three workflow runs completed successfully against the exact same code commit. This verifies automated tests on GitHub's Linux/Python 3.11 environment; it does not replace Windows desktop acceptance or external provider testing.
+
+### Integrated feature scope completed for candidate review
+
+- Integrated Project Control Dashboard: project-scoped performance metrics, EVM scenarios, S-curve, schedule intelligence, cost/risk summaries, BOQ/resource crosswalk and dated cash-flow scenario controls.
+- Schedule Intelligence: CPM dates/float/critical path, relative Gantt visualization and schedule early-warning display. Native P6 calendars, holidays, constraints and resource leveling are not recalculated.
+- Cost & Cash Flow Intelligence: explicit dated ACTUAL/FORECAST transactions, currency-separated balances, cash deficit flags and portfolio cash requirement scenario. Cash is not inferred from EVM actual cost.
+- Drawing-to-BOQ: Gemini/Groq analysis options, extracted dimensions/formula/reference fields, conservative dimension-check status and human quantity-surveyor review before verification. AI output remains draft evidence, not certified measurement.
+- COO Portfolio Cockpit: cross-project EVM and health review, risk/governance, resource loading/conflict summaries, executive decision brief, report exports and currency-separated cash scenario.
+
+### Remaining release gates — not represented as completed
+
+1. Pull the exact final candidate commit into the Windows workstation and confirm dependency installation and local Streamlit startup.
+2. Complete Windows UAT using representative owner-approved project data, including the saved project, risk register, Primavera XER downstream reconciliation and Drawing-to-BOQ provider run.
+3. Verify live Gemini/Groq and Telegram integrations only where credentials and user consent are configured. CI does not call external providers.
+4. Perform a SQLite backup and restore drill and reconcile results with owner source data.
+5. Complete security/access-control and deployment review before multi-user or production use.
+6. Review and approve PR #4 before merge. No merge or production release is implied by CI success.
+
+The branch comparison against `main` currently reports the candidate as 142 commits ahead and 0 behind, with no divergence at the time of this update. Keep PR #4 open and in Draft until Windows acceptance and owner sign-off are recorded.
