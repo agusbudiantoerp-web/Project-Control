@@ -193,6 +193,38 @@ def test_xer_import_preserves_parent_reference_when_export_omits_external_root()
                for item in prepared["limitations"])
 
 
+def test_gemini_http_error_exposes_safe_provider_diagnostic(monkeypatch):
+    import requests
+
+    class Response:
+        status_code = 403
+
+        def json(self):
+            return {"error": {"status": "PERMISSION_DENIED", "message": "API key lacks access"}}
+
+        def close(self):
+            pass
+
+        def raise_for_status(self):
+            raise requests.HTTPError("403 Client Error", response=self)
+
+    monkeypatch.setattr(import_service.requests, "post", lambda *args, **kwargs: Response())
+    with pytest.raises(RuntimeError, match=r"HTTP 403: API key lacks access") as error:
+        analyze_drawing_page_with_gemini(b"\\x89PNG\\r\\n\\x1a\\nimage", "secret-key")
+    assert "secret-key" not in str(error.value)
+
+
+def test_gemini_timeout_has_actionable_diagnostic(monkeypatch):
+    import requests
+
+    def fail_post(*args, **kwargs):
+        raise requests.Timeout("timed out")
+
+    monkeypatch.setattr(import_service.requests, "post", fail_post)
+    with pytest.raises(RuntimeError, match="timed out after 120 seconds"):
+        analyze_drawing_page_with_gemini(b"\\x89PNG\\r\\n\\x1a\\nimage", "test-key")
+
+
 def test_gemini_drawing_response_becomes_pending_review_rows(monkeypatch):
     import ai_project_control.advanced_import_service as service
 
