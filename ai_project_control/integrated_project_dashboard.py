@@ -1,0 +1,194 @@
+"""Integrated project-level dashboard data assembled from the primary SQLite workspace."""
+from __future__ import annotations
+
+from datetime import date
+import math
+from pathlib import Path
+from typing import Any
+
+from .boq_schedule_resource_integration import build_boq_schedule_resource_integration
+from .cost_forecast import build_cost_forecast
+from .evm_engine import calculate_evm
+from .project_store import ProjectStore
+from .resource_loading_summary import build_resource_loading_summary
+from .risk_cost_simulation import build_risk_cost_simulation
+from .schedule_engine import calculate_critical_path
+from .schedule_forecast import assess_schedule_delays
+
+
+def _finite(value: Any) -> float | None:
+    if value in (None, "") or isinstance(value, bool):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+def _period_series(
+    rows: list[dict[str, Any]],
+    fields: tuple[str, ...],
+    record_mode: str,
+    as_of_period: str | None,
+) -> list[dict[str, Any]]:
+    """Build a period-aligned S-curve without mixing delta and snapshot semantics."""
+    grouped: dict[str, dict[str, list[float | None]]] = {}
+    for row in rows:
+        period = str(row.get("period", "")).strip()
+        if not period or (as_of_period and period > as_of_period):
+            continue
+        bucket = grouped.setdefault(period, {field: [] for field in fields})
+        for field in fields:
+            bucket[field].append(_finite(row.get(field)))
+
+    totals: dict[str, dict[str, float | None]] = {}
+    for period, bucket in grouped.items():
+        totals[period] = {}
+        for field, values in bucket.items():
+            if not values or any(value is None or value < 0 for value in values):
+                totals[period][field] = None
+            else:
+                try:
+                    total = math.fsum(value for value in values if value is not None)
+                except OverflowError:
+                    total = float("nan")
+                totals[period][field] = total if math.isfinite(total) else None
+
+    if record_mode == "period_delta":
+        running = {field: 0.0 for field in fields}
+        complete = {field: True for field in fields}
+        for period in sorted(totals):
+            for field in fields:
+                value = totals[period][field]
+                if value is None:
+                    complete[field] = False
+                elif complete[field]:
+                    running[field] += value
+                    if not math.isfinite(running[field]):
+                        complete[field] = False
+                totals[period][field] = running[field] if complete[field] else None
+    elif record_mode != "cumulative_snapshot":
+        raise ValueError("Record mode must be period_delta or cumulative_snapshot")
+
+    return [
+        {"period": period, **totals[period]}
+        for period in sorted(totals)
+    ]
+
+
+def build_integrated_project_dashboard(
+    database_path: str | Path,
+    project_id: str,
+    *,
+    as_of_period: str | None = None,
+    as_of_date: str | date | None = None,
+    iterations: int = 10000,
+    seed: int = 42,
+) -> dict[str, Any]:
+    """Calculate the integrated project view from persisted project records.
+
+    The dashboard deliberately preserves missing data, currency boundaries,
+    and the project's declared EVM period-record modes.
+    """
+    project_id = str(project_id or "").strip()
+    if not project_id:
+        raise ValueError("project_id is required")
+
+    with ProjectStore(database_path) as store:
+        workspace = store.load_project_workspace(project_id)
+        if not workspace["project_master"]:
+            raise ValueError(f"Project '{project_id}' is not saved in Project Master.")
+        project = workspace["project_master"][0]
+        progress_mode = str(project.get("progress_record_mode", "period_delta"))
+        actual_cost_mode = str(project.get("actual_cost_record_mode", "period_delta"))
+
+        evm = calculate_evm(
+            project,
+            workspace["progress"],
+            workspace["actual_cost"],
+            as_of_period=as_of_period,
+            progress_record_mode=progress_mode,
+            actual_cost_record_mode=actual_cost_mode,
+        )
+        cost_forecast = build_cost_forecast(evm)
+        activities = workspace["activities"]
+        cpm = calculate_critical_path(activities)
+        schedule_status_date = as_of_date or date.today()
+        schedule_early_warning = assess_schedule_delays(
+            activities, as_of_date=schedule_status_date
+        )
+        resource_loading = build_resource_loading_summary(workspace["resources"])
+        boq_schedule_resource = build_boq_schedule_resource_integration(
+            workspace["boq"], activities, workspace["resources"]
+        )
+
+        risk_cost = {
+            "status": "NO_RISKS",
+            "risk_count": len(workspace["risk"]),
+            "message": "No risk records are stored; this is not evidence of zero project risk.",
+            "scenarios": [],
+        }
+        base_cost = _finite(project.get("BAC", project.get("bac", project.get("budget_at_completion"))))
+        currency = str(project.get("currency", "")).strip().upper()
+        if workspace["risk"]:
+            if base_cost is None or not currency:
+                risk_cost = {
+                    "status": "INSUFFICIENT_DATA",
+                    "risk_count": len(workspace["risk"]),
+                    "reason": "Valid project BAC and currency are required for cost risk simulation.",
+                    "scenarios": [],
+                }
+            else:
+                try:
+                    risk_cost = build_risk_cost_simulation(
+                        workspace["risk"], base_cost, currency,
+                        iterations=iterations, seed=seed,
+                    )
+                except (TypeError, ValueError) as exc:
+                    risk_cost = {
+                        "status": "REVIEW_REQUIRED",
+                        "risk_count": len(workspace["risk"]),
+                        "reason": str(exc),
+                        "scenarios": [],
+                    }
+
+        s_curve = _period_series(
+            workspace["progress"], ("planned_value", "earned_value"),
+            progress_mode, as_of_period,
+        )
+        cost_curve = _period_series(
+            workspace["actual_cost"], ("actual_cost",),
+            actual_cost_mode, as_of_period,
+        )
+        cost_by_period = {row["period"]: row["actual_cost"] for row in cost_curve}
+        for row in s_curve:
+            row["actual_cost"] = cost_by_period.get(row["period"])
+
+        return {
+            "project": project,
+            "project_id": project_id,
+            "project_name": str(project.get("project_name") or project_id),
+            "currency": currency,
+            "as_of_period": as_of_period,
+            "evm": evm,
+            "cost_forecast": cost_forecast,
+            "cpm": cpm,
+            "schedule_early_warning": schedule_early_warning,
+            "risk_cost": risk_cost,
+            "resource_loading": resource_loading,
+            "boq_schedule_resource": boq_schedule_resource,
+            "s_curve": s_curve,
+            "source_counts": {
+                dataset: len(workspace[dataset])
+                for dataset in ("progress", "actual_cost", "activities", "risk", "resources", "boq", "wbs")
+            },
+            "validation": store.validate_workspace(project_id),
+            "limitations": [
+                "Only records saved in this local SQLite project workspace are included.",
+                "S-curve uses the project's declared period_delta or cumulative_snapshot convention; missing values remain unavailable.",
+                "CPM offsets use nominal duration units and do not apply Primavera calendars, holidays, constraints or resource leveling.",
+                "Dated cash-flow transactions remain in the separate Dated Cash Flow module and are not inferred from EVM actual cost.",
+                "Cost and risk forecasts are decision-support scenarios, not approved budgets or reserves.",
+            ],
+        }
