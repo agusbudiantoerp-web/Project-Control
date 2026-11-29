@@ -27,6 +27,7 @@ def test_primary_workspace_app_renders_without_uncaught_exception(tmp_path, monk
         "04_Telegram_Executive_Report.py",
         "05_Saved_Project_Financial_Control.py",
         "06_Saved_Portfolio_COO_Cockpit.py",
+        "10_Integrated_Project_Control_Dashboard.py",
     ],
 )
 def test_primary_operational_pages_render_without_uncaught_exception(
