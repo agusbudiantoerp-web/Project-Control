@@ -20,6 +20,8 @@ with st.form("portfolio_cockpit_form"):
     as_of_date = st.text_input("Governance as-of date (optional)", placeholder="YYYY-MM-DD")
     submitted = st.form_submit_button("Load saved portfolio")
 if submitted:
+    st.session_state.pop("saved_coo_portfolio_result", None)
+    st.session_state.pop("coo_cashflow_scenario_result", None)
     try:
         result = build_saved_portfolio_report(database_path, as_of_period=period.strip() or None, language=language, as_of_date=as_of_date.strip() or None)
         st.session_state["saved_coo_portfolio_result"] = result
