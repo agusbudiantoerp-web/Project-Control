@@ -40,7 +40,7 @@ if submitted:
                     x="project_id",
                     y="performance_score",
                     color="status",
-                    hover_data=["project_name", "schedule_state", "cost_state", "SPI", "CPI"],
+                    hover_data=["project_name", "schedule_state", "cost_state", "data_gaps"],
                     title="Project performance score — SPI / CPI",
                     labels={"project_id": "Project", "performance_score": "Score (0–100)"},
                 )
