@@ -114,7 +114,7 @@ if result and result.get("project_id") == selected_project:
                         orientation="h",
                         base="early_start",
                         color="is_critical",
-                        hover_data=["early_start", "early_finish", "total_float"],
+                        hover_data=["early_start", "early_finish", "total_float_days"],
                         labels={
                             "duration_days": "Duration (CPM units)",
                             "activity_id": "Activity",
