@@ -261,7 +261,7 @@ with st.expander("B. Drawing PDF → Gemini takeoff → reviewed BOQ draft", exp
                         except Exception:
                             api_key = ""
                     consent_nonce_key = (
-                        f"pc_gemini_consent_nonce_{target_project}_"
+                        f"pc_drawing_consent_nonce_{provider.lower()}_{target_project}_"
                         f"{hashlib.sha256(pdf_bytes).hexdigest()[:10]}_{page_number}"
                     )
                     consent_nonce = st.session_state.get(consent_nonce_key, 0)
@@ -273,12 +273,12 @@ with st.expander("B. Drawing PDF → Gemini takeoff → reviewed BOQ draft", exp
                     )
                     if not api_key:
                         st.warning(f"Konfigurasikan {secret_name} melalui environment variable atau Streamlit secrets.")
-                    analyze_key = f"pc_gemini_takeoff_{target_project}"
+                    analyze_key = f"pc_{provider.lower()}_takeoff_{target_project}"
                     file_signature = hashlib.sha256(pdf_bytes).hexdigest()
                     if st.button(
                         f"Analyze selected page with {provider}",
                         disabled=not (consent and api_key),
-                        key="pc_gemini_analyze_button",
+                        key=f"pc_{provider.lower()}_analyze_button",
                     ):
                         if provider == "Gemini":
                             rows = analyze_drawing_page_with_gemini(image_bytes, api_key)
