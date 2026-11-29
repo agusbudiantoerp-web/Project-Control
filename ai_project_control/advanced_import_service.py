@@ -431,6 +431,62 @@ def _post_gemini_with_503_retry(endpoint: str, *, headers: dict[str, str], paylo
     raise RuntimeError("Gemini request retry loop ended unexpectedly")
 
 
+def _normalize_drawing_takeoff_response(raw_text: str, provider: str) -> list[dict[str, Any]]:
+    text = raw_text.strip()
+    if text.startswith("```"):
+        text = "\n".join(text.splitlines()[1:-1])
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError:
+        raise RuntimeError(f"{provider} returned unreadable drawing-analysis JSON.") from None
+    if isinstance(data, dict) and isinstance(data.get("items"), list):
+        data = data["items"]
+    if not isinstance(data, list):
+        raise RuntimeError(f"{provider} drawing response must contain a JSON array of items")
+    if len(data) > MAX_DRAWING_TAKEOFF_ITEMS:
+        raise RuntimeError(f"{provider} returned more than the {MAX_DRAWING_TAKEOFF_ITEMS} item review limit")
+
+    def bounded_text(item: dict[str, Any], key: str, limit: int, index: int) -> str:
+        value = item.get(key, "")
+        if value is None:
+            return ""
+        if not isinstance(value, (str, int, float)) or isinstance(value, bool):
+            raise RuntimeError(f"{provider} returned an invalid {key} value in item {index}")
+        text_value = str(value).strip()
+        if len(text_value) > limit:
+            raise RuntimeError(f"{provider} {key} exceeds the {limit}-character review limit in item {index}")
+        return text_value
+
+    rows = []
+    for index, item in enumerate(data, 1):
+        if not isinstance(item, dict):
+            raise RuntimeError(f"{provider} item {index} must be a JSON object")
+        raw_quantity = item.get("quantity")
+        quantity = None
+        if raw_quantity not in (None, "") and not isinstance(raw_quantity, bool):
+            try:
+                parsed_quantity = float(raw_quantity)
+                if math.isfinite(parsed_quantity) and parsed_quantity >= 0:
+                    quantity = parsed_quantity
+            except (OverflowError, TypeError, ValueError):
+                pass
+        confidence = bounded_text(item, "confidence", 20, index).title() or "Low"
+        if confidence not in {"High", "Medium", "Low"}:
+            confidence = "Low"
+        rows.append({
+            "item_code": bounded_text(item, "item_code", 120, index) or f"TAKEOFF-{index:03d}",
+            "discipline": bounded_text(item, "discipline", 80, index),
+            "description": bounded_text(item, "description", 1000, index),
+            "unit": bounded_text(item, "unit", 40, index),
+            "quantity": quantity,
+            "measurement_method": bounded_text(item, "measurement_method", 1000, index),
+            "confidence": confidence,
+            "assumptions": bounded_text(item, "assumptions", 2000, index),
+            "review_status": "PENDING_REVIEW",
+        })
+    return rows
+
+
 def analyze_drawing_page_with_gemini(
     image_bytes: bytes,
     api_key: str,
@@ -562,54 +618,87 @@ def analyze_drawing_page_with_gemini(
         raise RuntimeError(
             "Gemini drawing analysis failed: provider response was invalid, incomplete, or exceeded the response limit."
         ) from None
-    if text.startswith("```"):
-        text = "\n".join(text.splitlines()[1:-1])
-    try:
-        data = json.loads(text)
-    except json.JSONDecodeError:
-        raise RuntimeError("Gemini returned unreadable drawing-analysis JSON.") from None
-    if not isinstance(data, list):
-        raise RuntimeError("Gemini drawing response must be a JSON array")
-    if len(data) > MAX_DRAWING_TAKEOFF_ITEMS:
-        raise RuntimeError(
-            f"Gemini returned more than the {MAX_DRAWING_TAKEOFF_ITEMS} item review limit"
-        )
-    def bounded_text(item: dict[str, Any], key: str, limit: int) -> str:
-        value = item.get(key, "")
-        if value is None:
-            return ""
-        if not isinstance(value, (str, int, float)) or isinstance(value, bool):
-            raise RuntimeError(f"Gemini returned an invalid {key} value in item {index}")
-        text_value = str(value).strip()
-        if len(text_value) > limit:
-            raise RuntimeError(f"Gemini {key} exceeds the {limit}-character review limit in item {index}")
-        return text_value
+    return _normalize_drawing_takeoff_response(text, "Gemini")
 
-    rows = []
-    for index, item in enumerate(data, 1):
-        if not isinstance(item, dict):
-            raise RuntimeError(f"Gemini item {index} must be a JSON object")
-        raw_quantity = item.get("quantity")
-        quantity = None
-        if raw_quantity not in (None, "") and not isinstance(raw_quantity, bool):
+def analyze_drawing_page_with_groq(
+    image_bytes: bytes,
+    api_key: str,
+    *,
+    model: str = "qwen/qwen3.8-27b",
+    timeout: float = 120,
+) -> list[dict[str, Any]]:
+    """Create a conservative, human-reviewable BOQ takeoff draft using Groq Vision."""
+    if not isinstance(image_bytes, (bytes, bytearray)) or not image_bytes:
+        raise ValueError("Drawing page image is empty")
+    if len(image_bytes) > MAX_DRAWING_IMAGE_BYTES:
+        raise ValueError("Drawing page image exceeds the 12 MB limit")
+    if not isinstance(api_key, str) or not api_key.strip():
+        raise ValueError("GROQ_API_KEY is required for drawing analysis")
+    if not isinstance(model, str) or not re.fullmatch(r"[A-Za-z0-9._/-]+", model.strip()):
+        raise ValueError("Groq vision model name is invalid")
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not math.isfinite(float(timeout)) or float(timeout) <= 0:
+        raise ValueError("timeout must be a finite positive number")
+    if not bytes(image_bytes).startswith(b"\x89PNG\r\n\x1a\n"):
+        raise ValueError("Drawing page must be a PNG image.")
+
+    prompt = (
+        "You are a construction quantity surveyor reviewing one engineering drawing page. "
+        "Extract only items whose dimensions, counts, schedules or quantities are explicitly visible. "
+        "Do not invent dimensions, scale, thickness, lengths or quantities. If a required dimension is "
+        "missing, set quantity to null and explain what must be measured. Return a JSON object with one "
+        "key named items whose value is an array. Each item must have keys discipline,item_code,description,"
+        "unit,quantity,measurement_method,confidence,assumptions. Use SI units where supported. "
+        "Confidence must be High, Medium or Low. Every quantity is a draft and must be checked by a human QS."
+    )
+    encoded = base64.b64encode(bytes(image_bytes)).decode("ascii")
+    try:
+        response = requests.post(
+            "https://api.groq.com/openai/v1/chat/completions",
+            headers={"Authorization": f"Bearer {api_key.strip()}"},
+            json={
+                "model": model.strip(),
+                "messages": [{
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": prompt},
+                        {"type": "image_url", "image_url": {
+                            "url": f"data:image/png;base64,{encoded}"
+                        }},
+                    ],
+                }],
+                "temperature": 0.1,
+                "max_completion_tokens": 4096,
+                "response_format": {"type": "json_object"},
+            },
+            timeout=float(timeout),
+        )
+        response.raise_for_status()
+        payload = response.json()
+        raw_text = payload["choices"][0]["message"]["content"]
+        if not isinstance(raw_text, str) or len(raw_text) > MAX_GEMINI_RESPONSE_CHARS:
+            raise ValueError("Groq drawing response exceeds the supported output limit")
+    except requests.HTTPError as exc:
+        error_response = getattr(exc, "response", None)
+        status_code = getattr(error_response, "status_code", None)
+        provider_message = ""
+        if error_response is not None:
             try:
-                parsed_quantity = float(raw_quantity)
-                if math.isfinite(parsed_quantity) and parsed_quantity >= 0:
-                    quantity = parsed_quantity
-            except (OverflowError, TypeError, ValueError):
+                error_payload = error_response.json()
+                error_data = error_payload.get("error", {}) if isinstance(error_payload, dict) else {}
+                if isinstance(error_data, dict):
+                    provider_message = str(error_data.get("message") or error_data.get("code") or "")
+            except (ValueError, TypeError, AttributeError):
                 pass
-        confidence = bounded_text(item, "confidence", 20).title() or "Low"
-        if confidence not in {"High", "Medium", "Low"}:
-            confidence = "Low"
-        rows.append({
-            "item_code": bounded_text(item, "item_code", 120) or f"TAKEOFF-{index:03d}",
-            "discipline": bounded_text(item, "discipline", 80),
-            "description": bounded_text(item, "description", 1000),
-            "unit": bounded_text(item, "unit", 40),
-            "quantity": quantity,
-            "measurement_method": bounded_text(item, "measurement_method", 1000),
-            "confidence": confidence,
-            "assumptions": bounded_text(item, "assumptions", 2000),
-            "review_status": "PENDING_REVIEW",
-        })
-    return rows
+        provider_message = " ".join(provider_message.replace(api_key.strip(), "[REDACTED]").split())[:500]
+        detail = f": {provider_message}" if provider_message else ""
+        status_label = f"HTTP {status_code}" if status_code else "HTTP request rejected"
+        raise RuntimeError(f"Groq drawing analysis failed ({status_label}){detail}") from None
+    except requests.Timeout:
+        raise RuntimeError(f"Groq drawing analysis failed: request timed out after {float(timeout):g} seconds.") from None
+    except requests.ConnectionError:
+        raise RuntimeError("Groq drawing analysis failed: cannot connect to Groq API. Check internet/proxy access.") from None
+    except requests.RequestException:
+        raise RuntimeError("Groq drawing analysis failed: network request error.") from None
+    except (KeyError, IndexError, TypeError, ValueError, AttributeError):
+        raise RuntimeError("Groq drawing analysis failed: provider response was invalid, incomplete, or exceeded the response limit.") from None
+    return _normalize_drawing_takeoff_response(raw_text, "Groq")
