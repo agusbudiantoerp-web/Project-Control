@@ -283,8 +283,7 @@ if result and result.get("project_id") == selected_project:
 
 st.divider()
 st.subheader("Connected operational modules")
-links = st.columns(4)
-links[0].page_link("pages/01_Project_Workspace.py", label="Project Workspace", icon="🏗️")
-links[1].page_link("pages/02_Dated_Cash_Flow.py", label="Dated Cash Flow", icon="💧")
-links[2].page_link("pages/08_Primavera_XER_Drawing_BOQ_Intake.py", label="P6 / Drawing-to-BOQ", icon="📐")
-links[3].page_link("pages/06_Saved_Portfolio_COO_Cockpit.py", label="COO Portfolio Cockpit", icon="🛰️")
+st.caption(
+    "Project Workspace • Dated Cash Flow • Primavera P6 / Drawing-to-BOQ • "
+    "Saved Portfolio COO Cockpit are available from the Streamlit sidebar."
+)
