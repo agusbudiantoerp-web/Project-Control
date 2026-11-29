@@ -508,8 +508,39 @@ def analyze_drawing_page_with_gemini(
             close_response = getattr(response, "close", None)
             if callable(close_response):
                 close_response()
-    except (requests.RequestException, KeyError, IndexError, TypeError, ValueError, AttributeError):
-        raise RuntimeError("Gemini drawing analysis failed; check API configuration and provider response.") from None
+    except requests.HTTPError as exc:
+        status_code = getattr(getattr(exc, "response", None), "status_code", None)
+        provider_message = ""
+        error_response = getattr(exc, "response", None)
+        if error_response is not None:
+            try:
+                error_payload = error_response.json()
+                error_data = error_payload.get("error", {}) if isinstance(error_payload, dict) else {}
+                if isinstance(error_data, dict):
+                    provider_message = str(error_data.get("message") or error_data.get("status") or "")
+            except (ValueError, TypeError, AttributeError):
+                provider_message = ""
+        provider_message = provider_message.replace(api_key.strip(), "[REDACTED]").strip()
+        provider_message = " ".join(provider_message.split())[:500]
+        status_label = f"HTTP {status_code}" if status_code else "HTTP request rejected"
+        detail = f": {provider_message}" if provider_message else ""
+        raise RuntimeError(f"Gemini drawing analysis failed ({status_label}){detail}") from None
+    except requests.Timeout:
+        raise RuntimeError(
+            f"Gemini drawing analysis failed: request timed out after {numeric_timeout:g} seconds."
+        ) from None
+    except requests.ConnectionError:
+        raise RuntimeError(
+            "Gemini drawing analysis failed: cannot connect to Google Gemini API. Check internet/proxy access."
+        ) from None
+    except requests.RequestException as exc:
+        detail = " ".join(str(exc).replace(api_key.strip(), "[REDACTED]").split())[:300]
+        suffix = f": {detail}" if detail else ""
+        raise RuntimeError(f"Gemini drawing analysis failed: network request error{suffix}") from None
+    except (KeyError, IndexError, TypeError, ValueError, AttributeError):
+        raise RuntimeError(
+            "Gemini drawing analysis failed: provider response was invalid, incomplete, or exceeded the response limit."
+        ) from None
     if text.startswith("```"):
         text = "\n".join(text.splitlines()[1:-1])
     try:
