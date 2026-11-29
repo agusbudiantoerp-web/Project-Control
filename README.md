@@ -167,3 +167,12 @@ Open **AI Project Advisor — Groq / Gemini** to select a project from the prima
 ## Windows UAT
 
 - **Windows UAT checklist:** [`docs/UAT_CHECKLIST_WINDOWS.md`](docs/UAT_CHECKLIST_WINDOWS.md) — step-by-step acceptance checks for imports, BOQ/WBS, CPM/XER, EVM, risk, AI/Telegram, backup/restore and sign-off.
+
+
+## Integrated Project Control Dashboard
+
+Open **Integrated Project Control Dashboard** for one project-scoped view of cumulative PV/EV/AC, SPI/CPI/EAC/ETC/VAC, CPM early/late dates and total float, critical-path Gantt, schedule early warning, cost scenarios, Monte Carlo cost-risk percentiles, BOQ-to-activity traceability and resource capacity. The dashboard reads the primary local SQLite workspace and preserves the project's declared EVM period-record modes.
+
+The dashboard also provides an optional dated cash-flow scenario input. It requires a reconciled opening balance and explicit dated transactions; it does not infer cash movements from EVM actual cost and does not persist the scenario as an approved cash ledger. Use **Dated Cash Flow Forecast** for the dedicated cash-flow workflow.
+
+Missing source data remains unassessed. CPM offsets do not apply native P6 calendars, holidays, constraints or resource leveling. Risk simulations assume independent events unless otherwise stated. These are management decision-support views, not approvals or commitments.
