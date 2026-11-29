@@ -27,20 +27,24 @@ st.markdown(
     '<div class="pc-section-label">QUICK ACCESS / OPERATIONS MODULES</div>',
     unsafe_allow_html=True,
 )
-nav = st.columns(4, gap="medium")
+nav = st.columns(5, gap="medium")
 with nav[0]:
     with st.container(border=True):
         st.page_link("pages/01_Project_Workspace.py", label="PROJECT WORKSPACE", icon="🏗️", use_container_width=True)
         st.caption("Project records, imports and validation")
 with nav[1]:
     with st.container(border=True):
+        st.page_link("pages/10_Integrated_Project_Control_Dashboard.py", label="INTEGRATED DASHBOARD", icon="🛰️", use_container_width=True)
+        st.caption("Unified project performance, schedule, cost and risk")
+with nav[2]:
+    with st.container(border=True):
         st.page_link("pages/02_Dated_Cash_Flow.py", label="CASH FLOW", icon="💧", use_container_width=True)
         st.caption("Dated actual and forecast liquidity")
-with nav[2]:
+with nav[3]:
     with st.container(border=True):
         st.page_link("pages/03_EVM_Cost_Control.py", label="EVM & COST CONTROL", icon="📈", use_container_width=True)
         st.caption("PV, EV, AC, SPI, CPI and EAC")
-with nav[3]:
+with nav[4]:
     with st.container(border=True):
         st.page_link("pages/06_Saved_Portfolio_COO_Cockpit.py", label="COO COCKPIT", icon="🛰️", use_container_width=True)
         st.caption("Portfolio exposure and executive priorities")
