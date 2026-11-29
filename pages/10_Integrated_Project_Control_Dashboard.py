@@ -100,11 +100,35 @@ if submitted:
             if not cpm_frame.empty:
                 columns = [name for name in ("activity_id","activity_name","duration_days","early_start","early_finish","late_start","late_finish","total_float","is_critical") if name in cpm_frame]
                 st.dataframe(cpm_frame[columns], use_container_width=True, hide_index=True)
-                gantt = cpm_frame[["activity_id","early_start","duration_days","is_critical"]].copy()
-                gantt["activity"] = gantt["activity_id"].astype(str)
-                gantt = gantt.set_index("activity")[["early_start","duration_days"]]
-                st.caption("Timeline offsets below are relative CPM units, not calendar dates.")
-                st.bar_chart(gantt, use_container_width=True)
+                st.caption("Gantt offsets are relative CPM units, not calendar dates.")
+                try:
+                    import plotly.express as px
+                    fig = px.bar(
+                        cpm_frame,
+                        x="duration_days",
+                        y="activity_id",
+                        orientation="h",
+                        base="early_start",
+                        color="is_critical",
+                        hover_data=["early_start", "early_finish", "total_float"],
+                        labels={
+                            "duration_days": "Duration (CPM units)",
+                            "activity_id": "Activity",
+                            "is_critical": "Critical path",
+                        },
+                        title="Schedule network — early start / finish",
+                    )
+                    fig.update_layout(
+                        paper_bgcolor="rgba(0,0,0,0)",
+                        plot_bgcolor="rgba(0,0,0,0)",
+                        font_color="#f7f0ff",
+                        legend_title_text="Critical",
+                        xaxis_title="Relative CPM time",
+                        yaxis_title="Activity",
+                    )
+                    st.plotly_chart(fig, use_container_width=True)
+                except ImportError:
+                    st.info("Plotly belum tersedia; gunakan tabel CPM di atas untuk melihat early/late dates dan float.")
         else:
             st.warning("CPM status: " + str(cpm.get("status")))
             for issue in cpm.get("issues", []):
