@@ -7,6 +7,7 @@ import streamlit as st
 
 from ai_project_control.integrated_project_dashboard import build_integrated_project_dashboard
 from ai_project_control.project_store import ProjectStore
+from ai_project_control.dated_cashflow_forecast import build_dated_cashflow_forecast
 from ai_project_control.ui_theme import apply_project_control_theme
 from ai_project_control.workspace_config import get_workspace_database_path
 
@@ -73,7 +74,7 @@ if submitted:
 
     tabs = st.tabs([
         "Performance & S-Curve", "Schedule Intelligence", "Cost & Risk",
-        "BOQ & Resources", "Data & Methodology",
+        "BOQ & Resources", "Cash Flow", "Data & Methodology",
     ])
     with tabs[0]:
         st.subheader("Cumulative PV / EV / AC")
@@ -188,6 +189,73 @@ if submitted:
             st.dataframe(resource["rows"], use_container_width=True, hide_index=True)
 
     with tabs[4]:
+        st.subheader("Project cash-flow scenario")
+        st.caption("Masukkan saldo awal yang sudah direkonsiliasi dan transaksi bertanggal. Ini adalah skenario terpisah dari AC/EVM; data belum disimpan sebagai transaksi aktual di SQLite.")
+        opening_text = st.text_input(
+            f"Reconciled opening cash ({currency})",
+            value="",
+            placeholder="Enter confirmed opening cash balance",
+            key=f"integrated_cash_opening_{selected_project}",
+        )
+        cash_columns = ["transaction_id", "date", "direction", "amount", "status", "description"]
+        cash_defaults = pd.DataFrame(columns=cash_columns)
+        cash_editor = st.data_editor(
+            cash_defaults,
+            num_rows="dynamic",
+            use_container_width=True,
+            key=f"integrated_cash_editor_{selected_project}",
+            column_config={
+                "date": st.column_config.DateColumn("Date", format="YYYY-MM-DD"),
+                "direction": st.column_config.SelectboxColumn("Flow", options=["INFLOW", "OUTFLOW"]),
+                "amount": st.column_config.NumberColumn("Amount", min_value=0.01),
+                "status": st.column_config.SelectboxColumn("Record type", options=["ACTUAL", "FORECAST"]),
+            },
+        )
+        if st.button("Build project cash-flow scenario", key=f"integrated_cash_build_{selected_project}"):
+            try:
+                if not currency or currency == "Currency not set":
+                    raise ValueError("Project currency is required.")
+                if not opening_text.strip():
+                    raise ValueError("Enter a reconciled opening cash balance before forecasting.")
+                opening_balance = float(opening_text.replace(",", "").strip())
+                cash_rows = []
+                for row in cash_editor.where(pd.notna(cash_editor), None).to_dict(orient="records"):
+                    if not row.get("transaction_id"):
+                        continue
+                    raw_date = row.get("date")
+                    cash_rows.append({
+                        "transaction_id": str(row["transaction_id"]).strip(),
+                        "date": raw_date.isoformat() if hasattr(raw_date, "isoformat") else str(raw_date),
+                        "project_id": selected_project,
+                        "currency": currency,
+                        "direction": row.get("direction"),
+                        "amount": row.get("amount"),
+                        "status": row.get("status"),
+                        "description": row.get("description") or "",
+                    })
+                cash_result = build_dated_cashflow_forecast(cash_rows, {currency: opening_balance})
+                view = cash_result["by_currency"][currency]
+                cash_kpis = st.columns(3)
+                cash_kpis[0].metric("Transactions", cash_result["transaction_count"])
+                cash_kpis[1].metric("Projected closing", f"{view['closing_balance']:,.2f} {currency}")
+                cash_kpis[2].metric("Minimum balance", f"{view['minimum_projected_balance']:,.2f} {currency}")
+                if view["negative_balance_dates"]:
+                    st.error("Projected negative cash dates: " + ", ".join(view["negative_balance_dates"]))
+                daily = pd.DataFrame(view["daily_timeline"])
+                if not daily.empty:
+                    st.line_chart(daily.set_index("date")[["closing_balance"]], use_container_width=True)
+                    st.dataframe(daily, use_container_width=True, hide_index=True)
+                st.dataframe(view["monthly_summary"], use_container_width=True, hide_index=True)
+                st.download_button(
+                    "Download cash-flow scenario JSON",
+                    data=json.dumps(cash_result, indent=2, ensure_ascii=False, default=str),
+                    file_name=f"{selected_project}_cashflow_scenario.json",
+                    mime="application/json",
+                )
+            except (TypeError, ValueError, KeyError) as exc:
+                st.error("Cash-flow scenario could not be calculated: " + str(exc))
+
+    with tabs[5]:
         st.subheader("Data lineage")
         st.json({
             "project_id": result["project_id"],
