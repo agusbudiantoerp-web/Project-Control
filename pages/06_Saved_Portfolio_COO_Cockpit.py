@@ -309,5 +309,3 @@ if result:
                            file_name="portfolio_executive_report.json", mime="application/json")
         with st.expander("Methodology and limitations"):
             st.json(result["limitations"])
-    except (TypeError, ValueError, OSError) as exc:
-        st.error("Portfolio could not be loaded: " + str(exc))
