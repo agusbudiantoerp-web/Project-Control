@@ -54,6 +54,19 @@ A first run found the synthetic PNG fixture used escaped text instead of the PNG
 
 AI provider calls are mocked in CI. This does not validate a real Groq/Gemini account, network availability, model access, image interpretation quality, Telegram delivery, Windows-local behavior, or production restore/deployment.
 
+## 1D. Full-suite CI gate on extended UAT head — 30 November 2026
+
+The dedicated UAT workflow was expanded to run both complete Python test suites after the focused end-to-end and regression checks. On PR #6 current head `b0ceaa55db3ccaf064282eb5a99dffb5261abe48`:
+
+- [GitHub Actions run 46358793962](https://github.com/agusbudiantoerp-web/Project-Control/actions/runs/46358793962): **SUCCESS**.
+- End-to-end journeys: **8 passed**.
+- Focused cash-flow, backup/restore, P6 and XER regression set: **35 passed**.
+- Complete root Project Control suite: **610 passed**.
+- Complete AI Project Control engine suite: **201 passed**.
+- Total across the two complete suites: **811 passed** (separate working directories/suites).
+
+This is the strongest automated evidence on the current UAT PR branch. The test changes and workflow remain isolated from the release branch; PR #6 is Draft and not merged. The evidence is GitHub-hosted Linux/Python 3.11 and includes mocked provider calls. It does not establish live Gemini/Groq availability or drawing accuracy, real Telegram delivery, Windows-local acceptance, production security, or live database restore acceptance.
+
 ## 2. Application page inventory
 
 The repository contains 10 operational Streamlit pages:
