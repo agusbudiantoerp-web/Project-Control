@@ -13,10 +13,8 @@ on:
   pull_request:
     branches: [ai-project-control-release-candidate]
     paths:
-      - "pages/04_Telegram_Executive_Report.py"
-      - "pages/07_Workspace_Backup_Audit.py"
-      - "pages/08_Primavera_XER_Drawing_BOQ_Intake.py"
-      - "pages/10_Integrated_Project_Control_Dashboard.py"
+      - "app.py"
+      - "pages/**"
       - "tests/test_operational_pages_smoke.py"
       - "requirements.txt"
       - "ai_project_control/**"
