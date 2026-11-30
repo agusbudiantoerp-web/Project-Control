@@ -76,3 +76,35 @@ def test_overflowing_actual_cost_total_is_unassessed(tmp_path):
     result = build_stored_portfolio_cashflow_view(db)
     assert result["project_count_assessed"] == 0
     assert result["unassessed_projects"][0]["project_id"] == "P1"
+
+
+from ai_project_control.portfolio_cashflow_workspace import build_opening_cash_by_currency
+
+
+def test_opening_cash_currency_codes_are_normalized():
+    result = build_opening_cash_by_currency([
+        {"currency": " idr ", "opening_balance": 1000},
+        {"currency": " usd", "opening_balance": 25},
+    ])
+    assert result == {"IDR": 1000, "USD": 25}
+
+
+def test_duplicate_opening_cash_currency_is_rejected_case_insensitively():
+    rows = [
+        {"currency": "IDR", "opening_balance": 1000},
+        {"currency": " idr ", "opening_balance": 2500},
+    ]
+    try:
+        build_opening_cash_by_currency(rows)
+    except ValueError as exc:
+        assert "IDR" in str(exc)
+        assert "lebih dari sekali" in str(exc)
+    else:
+        raise AssertionError("Duplicate normalized currency should be rejected")
+
+
+def test_blank_opening_cash_currency_rows_are_ignored():
+    assert build_opening_cash_by_currency([
+        {"currency": "", "opening_balance": 100},
+        {"currency": " IDR ", "opening_balance": 1000},
+    ]) == {"IDR": 1000}
