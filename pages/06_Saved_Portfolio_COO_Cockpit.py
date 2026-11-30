@@ -4,6 +4,7 @@ import pandas as pd
 import streamlit as st
 
 from ai_project_control.dated_cashflow_forecast import build_dated_cashflow_forecast
+from ai_project_control.portfolio_cashflow_workspace import build_opening_cash_by_currency
 
 from ai_project_control.ui_theme import apply_project_control_theme
 
@@ -148,11 +149,7 @@ if result:
         if st.button("Calculate portfolio cash requirement", key="coo_cashflow_calculate"):
             try:
                 opening_rows = opening_editor.where(pd.notna(opening_editor), None).to_dict(orient="records")
-                opening_cash = {
-                    str(row.get("currency", "")).strip().upper(): row.get("opening_balance")
-                    for row in opening_rows
-                    if str(row.get("currency", "")).strip()
-                }
+                opening_cash = build_opening_cash_by_currency(opening_rows)
                 if not opening_cash:
                     raise ValueError("Tambahkan minimal satu saldo awal kas per mata uang.")
                 cash_rows = []
