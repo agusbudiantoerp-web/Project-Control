@@ -64,8 +64,8 @@ def test_financial_control_honors_cumulative_snapshot_modes_from_project_master(
     store = ProjectStore(db)
     store.save_dataset("P1", "project_master", [{
         "project_id": "P1", "project_name": "Snapshot Project", "currency": "IDR", "BAC": 1000,
-        "progress_record_mode": "cumulative_snapshot",
-        "actual_cost_record_mode": "cumulative_snapshot",
+        "progress_record_mode": " cumulative_snapshot ",
+        "actual_cost_record_mode": " cumulative_snapshot ",
     }])
     store.save_dataset("P1", "progress", [
         {"project_id": "P1", "activity_id": "A1", "period": "2026-01",
