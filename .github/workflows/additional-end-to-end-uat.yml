@@ -10,6 +10,7 @@ on:
       - "pages/02_Dated_Cash_Flow.py"
       - "pages/07_Workspace_Backup_Audit.py"
       - ".github/workflows/additional-end-to-end-uat.yml"
+      - "docs/RELEASE_READINESS.md"
 
 permissions:
   contents: read
