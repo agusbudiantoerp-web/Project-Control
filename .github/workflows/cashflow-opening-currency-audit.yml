@@ -7,6 +7,7 @@ on:
     paths:
       - "ai_project_control/portfolio_cashflow_workspace.py"
       - "pages/06_Saved_Portfolio_COO_Cockpit.py"
+      - "pages/02_Dated_Cash_Flow.py"
       - "tests/test_portfolio_cashflow_workspace.py"
       - ".github/workflows/cashflow-opening-currency-audit.yml"
   push:
