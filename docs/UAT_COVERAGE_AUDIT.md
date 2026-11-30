@@ -15,6 +15,21 @@ The following three workflow runs for the audit baseline completed successfully:
 
 The focused workflow includes a full repository `pytest -q` run. Earlier release-readiness evidence records 803 passed tests on code commit `e5f78840eead9ee997fda52846d04bfd8ef8585e`; do not attribute that exact count to the later documentation-only baseline unless the latest run log is inspected.
 
+## 1A. Follow-up automated integration evidence — 30 November 2026
+
+A dedicated draft UAT pull request was created against `ai-project-control-release-candidate` (PR #5). The change is test-only and adds a full risk-register path regression.
+
+| Workflow | Run ID | Commit | Result |
+|---|---:|---|---|
+| Risk Register Integration UAT | 46353869674 | `3c9c9c66e7c5ba74e495d075ac088d4359b07945` | SUCCESS |
+| AI Project Control automated tests | 46353843272 | `86af9c263edf9522390b2d46bec794f61e4b16dc` | SUCCESS — 201 passed |
+| Project Control focused tests | 46353843301 | `86af9c263edf9522390b2d46bec794f61e4b16dc` | SUCCESS — focused 563 passed; full repository 805 passed |
+| AI Project Control CI | 46353843266 | `86af9c263edf9522390b2d46bec794f61e4b16dc` | SUCCESS — 201 passed |
+
+The dedicated risk integration job compiled application/test modules and passed the combined five-file regression suite: **48 passed**. It verifies valid CSV mapping/import, SQLite persistence/read-back, workspace inventory and validation, then the Monte Carlo cost assessment; a separate negative case confirms invalid probability on a replace upload is rejected without deleting the previously stored risk record.
+
+These runs are automated tests on GitHub-hosted Linux/Python 3.11. They do not establish Windows-local UI acceptance, live Gemini/Groq requests, live Telegram delivery, or production deployment readiness.
+
 ## 2. Application page inventory
 
 The repository contains 10 operational Streamlit pages:
