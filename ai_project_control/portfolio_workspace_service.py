@@ -64,8 +64,8 @@ def build_saved_portfolio_report(
             evm = calculate_evm(
                 project, workspace["progress"], workspace["actual_cost"],
                 as_of_period=as_of_period,
-                progress_record_mode=str(project.get("progress_record_mode") or "period_delta"),
-                actual_cost_record_mode=str(project.get("actual_cost_record_mode") or "period_delta"),
+                progress_record_mode=str(project.get("progress_record_mode") or "period_delta").strip(),
+                actual_cost_record_mode=str(project.get("actual_cost_record_mode") or "period_delta").strip(),
             )
             records.append({
                 "project_id": project_id, "project_name": name,
