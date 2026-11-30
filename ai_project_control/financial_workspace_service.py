@@ -44,8 +44,8 @@ def build_stored_project_financial_control(
     evm = calculate_evm(
         project, workspace["progress"], workspace["actual_cost"],
         as_of_period=as_of_period,
-        progress_record_mode=str(project.get("progress_record_mode") or "period_delta"),
-        actual_cost_record_mode=str(project.get("actual_cost_record_mode") or "period_delta"),
+        progress_record_mode=str(project.get("progress_record_mode") or "period_delta").strip(),
+        actual_cost_record_mode=str(project.get("actual_cost_record_mode") or "period_delta").strip(),
     )
     forecast = build_cost_forecast(evm, warning_threshold_pct=warning_threshold_pct)
     alerts = []
