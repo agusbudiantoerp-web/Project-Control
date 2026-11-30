@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from .project_store import ProjectStore
+from .evm_engine import _select_record_window
 from .portfolio_cashflow_intelligence import build_portfolio_cashflow_view
 
 
@@ -59,10 +60,12 @@ def build_stored_portfolio_cashflow_view(database_path: str | Path) -> dict[str,
             if budget is not None and (not math.isfinite(budget) or budget < 0):
                 budget = None
 
-        actual_cost = _sum_complete_amounts(workspace["actual_cost"], "actual_cost")
+        actual_cost_mode = str(master.get("actual_cost_record_mode") or "period_delta")
+        cost_rows = _select_record_window(workspace["actual_cost"], actual_cost_mode, "actual_cost")
+        actual_cost = _sum_complete_amounts(cost_rows, "actual_cost")
         # Never aggregate records whose explicit currency conflicts with the
         # project currency. Missing currency inherits the project-level unit.
-        for row in workspace["actual_cost"]:
+        for row in cost_rows:
             row_currency = str(row.get("currency", "")).strip().upper()
             if row_currency and project_currency and row_currency != project_currency:
                 actual_cost = None
