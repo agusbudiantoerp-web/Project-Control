@@ -9,6 +9,26 @@ from .project_store import ProjectStore
 from .portfolio_cashflow_intelligence import build_portfolio_cashflow_view
 
 
+def build_opening_cash_by_currency(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Normalize opening cash rows and reject duplicate currency codes.
+
+    Currency codes are case-insensitive; silently keeping the last duplicate
+    would discard a previously entered opening balance.
+    """
+    opening_cash: dict[str, Any] = {}
+    for row in rows:
+        currency = str(row.get("currency", "")).strip().upper()
+        if not currency:
+            continue
+        if currency in opening_cash:
+            raise ValueError(
+                f"Saldo awal kas untuk mata uang {currency} dimasukkan lebih dari sekali. "
+                "Gabungkan menjadi satu baris saldo awal per mata uang."
+            )
+        opening_cash[currency] = row.get("opening_balance")
+    return opening_cash
+
+
 def _sum_complete_amounts(rows: list[dict[str, Any]], field: str) -> float | None:
     """Sum a dataset only when every row has a valid, finite non-negative value."""
     if not rows:

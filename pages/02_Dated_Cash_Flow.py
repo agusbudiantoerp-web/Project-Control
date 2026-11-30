@@ -6,6 +6,7 @@ import pandas as pd
 import streamlit as st
 
 from ai_project_control.dated_cashflow_forecast import build_dated_cashflow_forecast
+from ai_project_control.portfolio_cashflow_workspace import build_opening_cash_by_currency
 
 st.set_page_config(page_title="Dated Cash Flow Forecast", page_icon="💧", layout="wide")
 from ai_project_control.ui_theme import apply_project_control_theme
@@ -60,10 +61,9 @@ if submitted:
     try:
         opening_rows = opening_df.where(pd.notna(opening_df), None).to_dict(orient="records")
         transaction_rows = transactions_df.where(pd.notna(transactions_df), None).to_dict(orient="records")
-        opening = {
-            str(row.get("currency", "")).strip(): row.get("opening_balance")
-            for row in opening_rows if str(row.get("currency", "")).strip()
-        }
+        # Validate duplicate normalized currency codes before constructing the
+        # dictionary; a dict comprehension would silently discard earlier rows.
+        opening = build_opening_cash_by_currency(opening_rows)
         transactions = [
             {**row, "date": row["date"].isoformat() if hasattr(row.get("date"), "isoformat") else row.get("date")}
             for row in transaction_rows if row.get("transaction_id") not in (None, "")
