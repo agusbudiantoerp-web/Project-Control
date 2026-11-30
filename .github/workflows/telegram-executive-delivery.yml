@@ -1,0 +1,40 @@
+name: Telegram executive delivery regression
+
+on:
+  pull_request:
+    branches:
+      - ai-project-control-release-candidate
+    paths:
+      - "ai_project_control/telegram_executive_reporting.py"
+      - "pages/04_Telegram_Executive_Report.py"
+      - "tests/test_telegram_executive_reporting.py"
+      - ".github/workflows/telegram-executive-delivery.yml"
+  push:
+    branches:
+      - audit-telegram-partial-delivery
+    paths:
+      - "ai_project_control/telegram_executive_reporting.py"
+      - "pages/04_Telegram_Executive_Report.py"
+      - "tests/test_telegram_executive_reporting.py"
+      - ".github/workflows/telegram-executive-delivery.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  telegram-delivery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -r ai_project_control/requirements.txt
+      - name: Compile application
+        run: python -m compileall -q app.py ai_project_control pages
+      - name: Run Telegram reporting regressions
+        run: python -m pytest -q tests/test_telegram_executive_reporting.py tests/test_telegram_notifications.py
