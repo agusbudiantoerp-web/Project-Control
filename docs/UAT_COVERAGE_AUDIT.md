@@ -152,3 +152,18 @@ The repository contains 10 operational Streamlit pages:
 **Production readiness:** NOT ESTABLISHED.
 
 Record each manual acceptance result with test data identifier, expected result, actual result, status, and evidence. Keep the release PR in Draft until the owner approves the completed acceptance evidence.
+
+
+## 1F. Final consolidated UAT rerun — 30 November 2026
+
+After adding the release-readiness evidence and ensuring the workflow triggers for that document, the consolidated UAT was rerun on PR #6 current head `ea12ced56e7b3d29e5cc45c0191b7bfd6b5e3c7a`:
+
+- [GitHub Actions run 46359204915](https://github.com/agusbudiantoerp-web/Project-Control/actions/runs/46359204915): **SUCCESS**.
+- 10 focused end-to-end and risk-register tests passed.
+- 35 focused cash-flow, backup/restore, XER and CPM regression tests passed.
+- 612 root Project Control tests passed.
+- 201 AI Project Control engine tests passed.
+- **813 tests passed across the two complete suites**.
+
+The current PR head is Draft PR #6, mergeable, and not merged. This rerun verifies the current candidate test/documentation branch on GitHub-hosted Linux/Python 3.11; all external-provider calls remain mocked and local Windows acceptance remains outstanding.
+
