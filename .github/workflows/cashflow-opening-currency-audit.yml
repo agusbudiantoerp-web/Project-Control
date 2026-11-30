@@ -1,0 +1,42 @@
+name: Portfolio cashflow opening-currency regression
+
+on:
+  pull_request:
+    branches:
+      - ai-project-control-release-candidate
+    paths:
+      - "ai_project_control/portfolio_cashflow_workspace.py"
+      - "pages/06_Saved_Portfolio_COO_Cockpit.py"
+      - "tests/test_portfolio_cashflow_workspace.py"
+      - ".github/workflows/cashflow-opening-currency-audit.yml"
+  push:
+    branches:
+      - audit-cashflow-opening-currency
+    paths:
+      - "ai_project_control/portfolio_cashflow_workspace.py"
+      - "pages/06_Saved_Portfolio_COO_Cockpit.py"
+      - "tests/test_portfolio_cashflow_workspace.py"
+      - ".github/workflows/cashflow-opening-currency-audit.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  cashflow-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -r ai_project_control/requirements.txt
+      - name: Compile application and page
+        run: python -m compileall -q app.py ai_project_control pages
+      - name: Run portfolio cashflow regression tests
+        run: python -m pytest -q tests/test_portfolio_cashflow_workspace.py tests/test_dated_cashflow_forecast.py
