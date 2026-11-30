@@ -64,6 +64,8 @@ def build_saved_portfolio_report(
             evm = calculate_evm(
                 project, workspace["progress"], workspace["actual_cost"],
                 as_of_period=as_of_period,
+                progress_record_mode=str(project.get("progress_record_mode") or "period_delta").strip(),
+                actual_cost_record_mode=str(project.get("actual_cost_record_mode") or "period_delta").strip(),
             )
             records.append({
                 "project_id": project_id, "project_name": name,
@@ -317,7 +319,7 @@ def build_saved_portfolio_report(
             "Shared-resource conflicts require identical resource IDs, periods, units and capacity declarations across projects.",
             "Schedule/cost outlook requires an explicit as_of_date and dated activity forecast fields; missing evidence remains unassessed.",
             "Monetary risk exposure is meaningful only when risk impact values are actual monetary amounts in the project currency.",
-            "SPI and CPI are calculated from saved period records; missing core values remain unassessed.",
+            "SPI and CPI use the explicit progress/actual-cost record modes saved in Project Master; missing core values remain unassessed.",
             "Portfolio budget totals remain separated by currency; no FX conversion is performed.",
             "Period rows must be deltas, not cumulative snapshots, unless normalized before import.",
             "Risk exposure impact values must share one unit and currency within each project for ranking.",
