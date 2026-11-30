@@ -7,6 +7,18 @@ from typing import Any
 TELEGRAM_TEXT_LIMIT = 4000
 
 
+class TelegramPartialDeliveryError(RuntimeError):
+    """Indicate that some, but not all, report chunks were accepted by Telegram."""
+
+    def __init__(self, delivered_parts: int, total_parts: int):
+        self.delivered_parts = delivered_parts
+        self.total_parts = total_parts
+        super().__init__(
+            f"Telegram accepted {delivered_parts} of {total_parts} report parts before delivery stopped. "
+            "Check the destination before retrying to avoid duplicate messages."
+        )
+
+
 def build_telegram_executive_message(
     *,
     project_name: str,
@@ -97,6 +109,12 @@ def send_telegram_executive_message(
     import requests
 
     results = []
+
+    def delivery_failed(message: str) -> None:
+        if results:
+            raise TelegramPartialDeliveryError(len(results), len(chunks)) from None
+        raise RuntimeError(message) from None
+
     for chunk in chunks:
         try:
             response = requests.post(
@@ -108,15 +126,15 @@ def send_telegram_executive_message(
             payload = response.json()
         except requests.RequestException:
             # Request exceptions can include the API URL and therefore the bot token.
-            raise RuntimeError("Telegram delivery failed; check network and bot configuration.") from None
+            delivery_failed("Telegram delivery failed; check network and bot configuration.")
         except (ValueError, TypeError):
-            raise RuntimeError("Telegram returned an unreadable response.") from None
+            delivery_failed("Telegram returned an unreadable response.")
         if not isinstance(payload, dict):
-            raise RuntimeError("Telegram returned an unexpected response format.")
+            delivery_failed("Telegram returned an unexpected response format.")
         if not payload.get("ok"):
             description = str(payload.get("description", "Telegram API rejected the message"))
             if token in description:
                 description = description.replace(token, "[redacted]")
-            raise RuntimeError(f"Telegram API rejected the message: {description}")
+            delivery_failed(f"Telegram API rejected the message: {description}")
         results.append(payload)
     return results
