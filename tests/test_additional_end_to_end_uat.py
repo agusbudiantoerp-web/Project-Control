@@ -273,11 +273,35 @@ def test_ai_project_advisor_page_generates_mocked_groq_advice_from_saved_workspa
 def test_integrated_dashboard_page_generates_persisted_project_snapshot(
     tmp_path, monkeypatch
 ):
-    from tests.test_integrated_project_dashboard import _seed_workspace
-
     database_path = tmp_path / "dashboard-ui.sqlite3"
     monkeypatch.setenv("PROJECT_CONTROL_DB", str(database_path))
-    _seed_workspace(database_path)
+    store = ProjectStore(database_path)
+    store.save_dataset("P-INT-01", "project_master", [{
+        "project_id": "P-INT-01", "project_name": "Integrated Test",
+        "currency": "IDR", "BAC": 1000,
+        "progress_record_mode": "period_delta",
+        "actual_cost_record_mode": "period_delta",
+    }])
+    store.save_dataset("P-INT-01", "progress", [
+        {"project_id": "P-INT-01", "activity_id": "A1", "period": "2026-01", "planned_value": 100, "earned_value": 80},
+        {"project_id": "P-INT-01", "activity_id": "A2", "period": "2026-01", "planned_value": 100, "earned_value": 90},
+        {"project_id": "P-INT-01", "activity_id": "A1", "period": "2026-02", "planned_value": 100, "earned_value": 100},
+        {"project_id": "P-INT-01", "activity_id": "A2", "period": "2026-02", "planned_value": 100, "earned_value": 90},
+    ])
+    store.save_dataset("P-INT-01", "actual_cost", [
+        {"project_id": "P-INT-01", "period": "2026-01", "cost_code": "C1", "actual_cost": 150},
+        {"project_id": "P-INT-01", "period": "2026-02", "cost_code": "C1", "actual_cost": 120},
+    ])
+    store.save_dataset("P-INT-01", "activities", [
+        {"project_id": "P-INT-01", "activity_id": "A1", "duration_days": 5, "predecessors": ""},
+        {"project_id": "P-INT-01", "activity_id": "A2", "duration_days": 3, "predecessors": "A1"},
+    ])
+    store.save_dataset("P-INT-01", "risk", [{
+        "project_id": "P-INT-01", "risk_id": "R1", "probability": 0.5,
+        "cost_impact_min": 10, "cost_impact_most_likely": 20, "cost_impact_max": 30,
+        "risk_type": "THREAT", "currency": "IDR", "activity_id": "A2",
+    }])
+    store.close()
     app = AppTest.from_file(
         str(ROOT / "pages" / "10_Integrated_Project_Control_Dashboard.py"),
         default_timeout=60,
