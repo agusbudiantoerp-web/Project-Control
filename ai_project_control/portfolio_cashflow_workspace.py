@@ -60,7 +60,7 @@ def build_stored_portfolio_cashflow_view(database_path: str | Path) -> dict[str,
             if budget is not None and (not math.isfinite(budget) or budget < 0):
                 budget = None
 
-        actual_cost_mode = str(master.get("actual_cost_record_mode") or "period_delta")
+        actual_cost_mode = str(master.get("actual_cost_record_mode") or "period_delta").strip()
         cost_rows = _select_record_window(workspace["actual_cost"], actual_cost_mode, "actual_cost")
         actual_cost = _sum_complete_amounts(cost_rows, "actual_cost")
         # Never aggregate records whose explicit currency conflicts with the
