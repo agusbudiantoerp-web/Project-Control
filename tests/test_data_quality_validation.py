@@ -229,3 +229,33 @@ def test_boq_and_progress_wbs_consistency_is_enforced():
     codes = {issue["code"] for issue in result["issues"]}
     assert "BOQ_ACTIVITY_WBS_MISMATCH" in codes
     assert "PROGRESS_ACTIVITY_BOQ_WBS_MISMATCH" in codes
+
+@pytest.mark.parametrize("dataset,row", [
+    ("progress", {"project_id": "P1", "activity_id": "A1", "period": "2026-2"}),
+    ("progress", {"project_id": "P1", "activity_id": "A1", "period": "2026-13"}),
+    ("progress", {"project_id": "P1", "activity_id": "A1", "period": "2026-00"}),
+    ("actual_cost", {"project_id": "P1", "period": "2026/02", "cost_code": "C1"}),
+    ("resources", {"project_id": "P1", "resource_id": "R1", "period": "2026-02-01"}),
+])
+def test_period_keys_require_canonical_year_month(dataset, row):
+    result = validate_project_control_data({
+        "project_master": [{"project_id": "P1"}],
+        dataset: [row],
+    })
+    assert result["status"] == "INVALID"
+    issue = next(item for item in result["issues"] if item["code"] == "INVALID_PERIOD")
+    assert issue["table"] == dataset
+    assert issue["field"] == "period"
+
+
+@pytest.mark.parametrize("dataset,row", [
+    ("progress", {"project_id": "P1", "activity_id": "A1", "period": "2026-02"}),
+    ("actual_cost", {"project_id": "P1", "period": "2026-10", "cost_code": "C1"}),
+    ("resources", {"project_id": "P1", "resource_id": "R1", "period": "2026-11"}),
+])
+def test_valid_monthly_period_keys_are_accepted(dataset, row):
+    result = validate_project_control_data({
+        "project_master": [{"project_id": "P1"}],
+        dataset: [row],
+    })
+    assert not any(item["code"] == "INVALID_PERIOD" for item in result["issues"])
