@@ -35,7 +35,7 @@ jobs:
       - name: Compile application and UAT tests
         run: python -m compileall -q ai_project_control pages tests
       - name: Run additional end-to-end UAT
-        run: python -m pytest -q tests/test_additional_end_to_end_uat.py
+        run: python -m pytest -q tests/test_additional_end_to_end_uat.py tests/test_risk_register_import_integration.py
       - name: Run existing cash-flow, backup, XER and CPM regressions
         run: |
           python -m pytest -q \
