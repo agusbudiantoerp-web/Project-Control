@@ -87,3 +87,35 @@ def test_executive_sender_rejects_token_whitespace():
             bot_token=token, chat_id="123", message="report"
         )
     assert token not in str(captured.value)
+
+
+def test_partial_delivery_reports_accepted_parts_without_exposing_token(monkeypatch):
+    import requests
+    from ai_project_control.telegram_executive_reporting import TelegramPartialDeliveryError
+
+    token = "123456:TOP_SECRET_TOKEN"
+    calls = []
+
+    class SuccessResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"ok": True, "result": {"message_id": 1}}
+
+    def fake_post(url, **kwargs):
+        calls.append(url)
+        if len(calls) == 1:
+            return SuccessResponse()
+        raise requests.ConnectionError("failed URL " + url)
+
+    monkeypatch.setattr(requests, "post", fake_post)
+    with pytest.raises(TelegramPartialDeliveryError) as captured:
+        send_telegram_executive_message(
+            bot_token=token, chat_id="123", message="x" * 4500,
+        )
+    assert captured.value.delivered_parts == 1
+    assert captured.value.total_parts == 2
+    assert "Check the destination before retrying" in str(captured.value)
+    assert token not in str(captured.value)
+    assert len(calls) == 2
