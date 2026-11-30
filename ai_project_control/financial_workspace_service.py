@@ -44,6 +44,8 @@ def build_stored_project_financial_control(
     evm = calculate_evm(
         project, workspace["progress"], workspace["actual_cost"],
         as_of_period=as_of_period,
+        progress_record_mode=str(project.get("progress_record_mode") or "period_delta"),
+        actual_cost_record_mode=str(project.get("actual_cost_record_mode") or "period_delta"),
     )
     forecast = build_cost_forecast(evm, warning_threshold_pct=warning_threshold_pct)
     alerts = []
@@ -69,7 +71,7 @@ def build_stored_project_financial_control(
         "data_validation": store.validate_workspace(project_id),
         "limitations": [
             "This report reads records already saved in the local SQLite workspace; it does not import or modify data.",
-            "The EVM engine sums supplied period values. Period deltas are suitable; cumulative snapshots must be reduced to the latest snapshot per activity first.",
+            "EVM record modes are read from Project Master; period_delta sums monthly movements, while cumulative_snapshot keeps the latest row per activity/BOQ or cost code.",
             "Rows without a currency field inherit the project-level currency assumption; rows with an explicit different currency are rejected.",
             "EAC scenarios are estimates, not approved budget changes, cash commitments or a dated cash forecast.",
             "SQLite is local to this machine and is not a multi-user synchronized database.",
