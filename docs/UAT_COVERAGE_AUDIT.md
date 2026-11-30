@@ -42,6 +42,18 @@ The initial draft run failed because the new test assertions expected Streamlit 
 
 The new journeys are still a subset of UI acceptance: they do not test live AI providers, Telegram delivery, a destructive restore against the real user workspace, or Windows-specific behavior.
 
+## 1C. Extended drawing, AI advisor and dashboard UAT — 30 November 2026
+
+Pull request #6 was extended with three additional deterministic journeys on the current test branch head `6111710288d35ba40c565ae3f6846b4972c66143`:
+
+- [Additional End-to-End UAT run 46358628090](https://github.com/agusbudiantoerp-web/Project-Control/actions/runs/46358628090): **SUCCESS**.
+- New end-to-end file: **8 passed**. In addition to the earlier five journeys, it now tests (a) mocked Groq Vision drawing response -> normalized pending takeoff -> non-priced BOQ draft -> QS-reviewed WBS-linked SQLite persistence; (b) AI Project Advisor Streamlit page using saved workspace evidence and a mocked Groq response after explicit consent; (c) Integrated Project Control Dashboard Streamlit page using a seeded workspace and verifying EVM, CPM, cost risk and P80 contingency.
+- Existing cash-flow, backup/restore, P6 relationship and XER duplicate-link regression stage: **35 passed**.
+
+A first run found the synthetic PNG fixture used escaped text instead of the PNG signature bytes. The fixture was corrected to use explicit byte values; the latest run on the current head passes. This is a test-fixture correction, not an application-code change.
+
+AI provider calls are mocked in CI. This does not validate a real Groq/Gemini account, network availability, model access, image interpretation quality, Telegram delivery, Windows-local behavior, or production restore/deployment.
+
 ## 2. Application page inventory
 
 The repository contains 10 operational Streamlit pages:
