@@ -1,4 +1,7 @@
-"""Additional end-to-end UAT: XER -> workspace -> CPM and UI actions."""
+"""Additional end-to-end UAT: XER -> workspace -> CPM and UI actions.
+
+Uses a minimal standards-shaped tab-delimited XER fixture for deterministic regression.
+"""
 from pathlib import Path
 
 from streamlit.testing.v1 import AppTest
