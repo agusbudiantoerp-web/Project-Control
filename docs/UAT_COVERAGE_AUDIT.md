@@ -30,6 +30,18 @@ The dedicated risk integration job compiled application/test modules and passed 
 
 These runs are automated tests on GitHub-hosted Linux/Python 3.11. They do not establish Windows-local UI acceptance, live Gemini/Groq requests, live Telegram delivery, or production deployment readiness.
 
+## 1B. Additional end-to-end UAT evidence — 30 November 2026
+
+A second draft UAT pull request (#6) adds three real Streamlit/service journeys. Its current head commit `3e2209f25ef2ffd426bf37c518ff04e1900e0288` passed its dedicated workflow:
+
+- [Additional End-to-End UAT run 46355043425](https://github.com/agusbudiantoerp-web/Project-Control/actions/runs/46355043425): **SUCCESS**.
+- New journey tests: **3 passed** — dated cash-flow form submission and actual/forecast metrics; backup page preparation and SQLite signature verification; Primavera XER fixture parsing, SQLite activity persistence/read-back, and CPM critical-path/duration check.
+- Existing regression tests in the same workflow: **35 passed** — dated cash-flow calculation, backup/restore service, P6 relationship semantics and XER duplicate-link behavior.
+
+The initial draft run failed because the new test assertions expected Streamlit download buttons to appear as ordinary AppTest buttons and the synthetic XER fixture used over-escaped delimiters. The test harness was corrected; the current PR head now passes. No production application code was changed.
+
+The new journeys are still a subset of UI acceptance: they do not test live AI providers, Telegram delivery, a destructive restore against the real user workspace, or Windows-specific behavior.
+
 ## 2. Application page inventory
 
 The repository contains 10 operational Streamlit pages:
