@@ -331,3 +331,27 @@ def test_saved_portfolio_keeps_coo_report_available_for_incomplete_risk_rows(tmp
     assert result["recovery_decisions"][0]["status"] == "PARTIALLY_ASSESSED"
     assert "RISK_REGISTER" in result["recovery_decisions"][0]["missing_inputs"]
     assert result["risk_governance_summary"]["risk_count"] == 1
+
+def test_saved_portfolio_evm_honors_project_master_cumulative_snapshot_modes(tmp_path):
+    db = tmp_path / "portfolio.sqlite3"
+    store = ProjectStore(db)
+    store.save_dataset("P1", "project_master", [{
+        "project_id": "P1", "project_name": "Snapshot Project", "currency": "IDR", "BAC": 1000,
+        "progress_record_mode": "cumulative_snapshot",
+        "actual_cost_record_mode": "cumulative_snapshot",
+    }])
+    store.save_dataset("P1", "progress", [
+        {"project_id": "P1", "activity_id": "A1", "period": "2026-01",
+         "planned_value": 100, "earned_value": 80},
+        {"project_id": "P1", "activity_id": "A1", "period": "2026-10",
+         "planned_value": 500, "earned_value": 400},
+    ])
+    store.save_dataset("P1", "actual_cost", [
+        {"project_id": "P1", "period": "2026-01", "cost_code": "C1", "actual_cost": 90},
+        {"project_id": "P1", "period": "2026-10", "cost_code": "C1", "actual_cost": 450},
+    ])
+    result = build_saved_portfolio_report(db)
+    project = result["projects"][0]
+    assert project["evm"]["PV"] == 500
+    assert project["evm"]["EV"] == 400
+    assert project["evm"]["AC"] == 450
