@@ -1,0 +1,45 @@
+name: Additional End-to-End UAT
+
+on:
+  push:
+    branches:
+      - additional-end-to-end-uat
+    paths:
+      - "tests/test_additional_end_to_end_uat.py"
+      - "ai_project_control/**"
+      - "pages/02_Dated_Cash_Flow.py"
+      - "pages/07_Workspace_Backup_Audit.py"
+      - ".github/workflows/additional-end-to-end-uat.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  end-to-end-uat:
+    runs-on: ubuntu-latest
+    env:
+      PYTHONPATH: .
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: ai_project_control/requirements.txt
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r ai_project_control/requirements.txt pytest
+      - name: Compile application and UAT tests
+        run: python -m compileall -q ai_project_control pages tests
+      - name: Run additional end-to-end UAT
+        run: python -m pytest -q tests/test_additional_end_to_end_uat.py
+      - name: Run existing cash-flow, backup, XER and CPM regressions
+        run: |
+          python -m pytest -q \
+            tests/test_dated_cashflow_forecast.py \
+            tests/test_workspace_backup.py \
+            ai_project_control/tests/test_schedule_engine_p6_relationships.py \
+            ai_project_control/tests/test_xer_duplicate_relationships.py
