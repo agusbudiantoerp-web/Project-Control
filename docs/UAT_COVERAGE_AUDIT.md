@@ -32,7 +32,7 @@ These runs are automated tests on GitHub-hosted Linux/Python 3.11. They do not e
 
 ## 1B. Additional end-to-end UAT evidence — 30 November 2026
 
-A second draft UAT pull request (#6) adds three real Streamlit/service journeys. Its current head commit `3e2209f25ef2ffd426bf37c518ff04e1900e0288` passed its dedicated workflow:
+A second draft UAT pull request (#6) adds five real Streamlit/service journeys. Its current head commit `dc95b581d3937e262e4a30c800bbdaaea0d62638` passed its dedicated workflow:
 
 - [Additional End-to-End UAT run 46355043425](https://github.com/agusbudiantoerp-web/Project-Control/actions/runs/46355043425): **SUCCESS**.
 - New journey tests: **3 passed** — dated cash-flow form submission and actual/forecast metrics; backup page preparation and SQLite signature verification; Primavera XER fixture parsing, SQLite activity persistence/read-back, and CPM critical-path/duration check.
