@@ -5,7 +5,11 @@ on:
     branches:
       - additional-end-to-end-uat
     paths:
-      - "tests/test_additional_end_to_end_uat.py"
+      - "tests/**"
+      - "pages/**"
+      - "app.py"
+      - "requirements.txt"
+      - "ai_project_control/requirements.txt"
       - "ai_project_control/**"
       - "pages/02_Dated_Cash_Flow.py"
       - "pages/07_Workspace_Backup_Audit.py"
