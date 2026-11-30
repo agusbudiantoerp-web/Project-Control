@@ -702,3 +702,38 @@ All three workflow runs completed successfully against the exact same code commi
 6. Review and approve PR #4 before merge. No merge or production release is implied by CI success.
 
 The branch comparison against `main` currently reports the candidate as 142 commits ahead and 0 behind, with no divergence at the time of this update. Keep PR #4 open and in Draft until Windows acceptance and owner sign-off are recorded.
+
+
+## Consolidated UAT evidence — 2026-11-30 (Draft PR #6)
+
+Current test branch: `additional-end-to-end-uat`  
+Current tested SHA: `b833c71d4127cdd05a72b26e4ff3385c62e19dd4`  
+Draft PR: https://github.com/agusbudiantoerp-web/Project-Control/pull/6
+
+The dedicated GitHub Actions workflow completed successfully on this exact SHA:
+- Consolidated UAT workflow: https://github.com/agusbudiantoerp-web/Project-Control/actions/runs/46358991474 — SUCCESS.
+- Focused end-to-end plus risk-register integration tests: **10 passed**.
+- Focused dated cash-flow, SQLite backup/restore service, P6 relationship and XER duplicate-link regressions: **35 passed**.
+- Complete root Project Control test suite: **612 passed**.
+- Complete AI Project Control engine test suite: **201 passed**.
+- Total across the two complete suites: **813 passed** (612 + 201, separate working directories).
+
+Additional UAT journeys cover:
+- Cash-flow page submission and Actual/Forecast separation.
+- SQLite backup preparation through the Streamlit page.
+- Primavera XER parsing, workspace persistence/read-back and CPM critical path.
+- Telegram report composition/preview without external sending.
+- BOQ/activity/resource persistence and capacity/crosswalk calculations.
+- Mocked Groq Vision takeoff normalization, pending BOQ draft, QS verification gate and WBS-linked persistence.
+- AI Project Advisor page using saved workspace evidence, explicit consent and mocked provider output.
+- Integrated Dashboard page showing saved-workspace EVM, CPM, cost risk and P80 contingency.
+- Risk CSV import, validation, SQLite persistence/read-back and Monte Carlo cost simulation, including invalid Replace safety.
+
+### Security and external-integration limits
+
+- `.gitignore` excludes `.streamlit/`, `secrets.toml`, `.env*`, `*.secret`, and local SQLite/database files.
+- The tracked repository search for common visible token markers `gsk_`, `AIza`, and `BEGIN PRIVATE KEY` returned no code-search matches. This is a limited marker search, not a formal GitHub secret-scanning attestation or guarantee that no credential has ever been committed.
+- CI provider calls are mocked. Live Groq/Gemini API availability, real drawing interpretation accuracy, Telegram delivery, Windows-specific execution, and production database restore are not verified.
+- This UAT branch and PR #6 contain test and documentation changes; they are not merged into the release branch.
+
+**Release status remains NOT PRODUCTION-READY.** Before release, complete the operator acceptance gates below with the project owner: Windows clean-install and full-page visual/interaction UAT; real representative XER and Drawing-to-BOQ review; live API and Telegram tests with explicit consent; disposable-database backup/restore drill; owner-approved reference calculation reconciliation; and security, access-control and deployment review.
