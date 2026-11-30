@@ -197,7 +197,7 @@ def test_drawing_groq_takeoff_normalizes_to_pending_boq_then_persists_after_revi
             })}}]}
 
     monkeypatch.setattr(advanced_import_service.requests, "post", lambda *a, **k: FakeResponse())
-    png = b"\\x89PNG\\r\\n\\x1a\\n" + b"fixture"
+    png = bytes([137]) + b"PNG" + bytes([13, 10, 26, 10]) + b"fixture"
     rows = advanced_import_service.analyze_drawing_page_with_groq(
         png, "test-groq-key"
     )
