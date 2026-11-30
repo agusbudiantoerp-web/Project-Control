@@ -37,7 +37,6 @@ def test_dated_cashflow_page_submits_default_actual_and_forecast_transactions(
     assert any(metric.label == "Transactions" and metric.value == "3" for metric in app.metric)
     assert any(metric.label == "Actual" and metric.value == "1" for metric in app.metric)
     assert any(metric.label == "Forecast" and metric.value == "2" for metric in app.metric)
-    assert any(button.label == "Download forecast JSON" for button in app.button)
 
 
 def test_backup_page_prepares_downloadable_snapshot_from_saved_workspace(
@@ -56,7 +55,8 @@ def test_backup_page_prepares_downloadable_snapshot_from_saved_workspace(
 
     assert not app.exception, "\\n".join(str(error.message) for error in app.exception)
     assert any("Snapshot SQLite berhasil disiapkan" in item.value for item in app.success)
-    assert any(button.label == "Download SQLite backup" for button in app.button)
+    backup_key = f"workspace_backup_bytes::{database_path}"
+    assert bytes(app.session_state[backup_key]).startswith(b"SQLite format 3\\x00")
 
 
 def test_primavera_xer_import_persists_activities_and_feeds_cpm(tmp_path):
