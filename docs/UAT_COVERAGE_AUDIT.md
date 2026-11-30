@@ -67,6 +67,19 @@ The dedicated UAT workflow was expanded to run both complete Python test suites 
 
 This is the strongest automated evidence on the current UAT PR branch. The test changes and workflow remain isolated from the release branch; PR #6 is Draft and not merged. The evidence is GitHub-hosted Linux/Python 3.11 and includes mocked provider calls. It does not establish live Gemini/Groq availability or drawing accuracy, real Telegram delivery, Windows-local acceptance, production security, or live database restore acceptance.
 
+## 1E. Consolidated UAT includes risk register and full suites — 30 November 2026
+
+The current PR #6 head `b833c71d4127cdd05a72b26e4ff3385c62e19dd4` also includes the two risk-register integration tests previously developed on the separate UAT branch. The consolidated workflow now runs them alongside the end-to-end suite and complete test suites:
+
+- [Consolidated UAT run 46358991474](https://github.com/agusbudiantoerp-web/Project-Control/actions/runs/46358991474): **SUCCESS**.
+- Focused end-to-end plus risk-register import-to-simulation tests: **10 passed** (8 end-to-end + 2 risk-register).
+- Focused cash-flow, backup/restore, P6 and XER regression tests: **35 passed**.
+- Complete root Project Control suite: **612 passed**.
+- Complete AI Project Control engine suite: **201 passed**.
+- Total across the two full suites: **813 passed**.
+
+The test-only additions on PR #6 now consolidate drawing takeoff draft handling, AI advisor evidence flow, dashboard integration, risk register persistence and simulation, Telegram report composition, dated cash flow, backup preparation, XER/CPM and resource/BOQ integration. PR #6 remains Draft and is not merged into the release branch. Live API, Telegram delivery, Windows local execution and production data restore remain outstanding external acceptance tests.
+
 ## 2. Application page inventory
 
 The repository contains 10 operational Streamlit pages:
