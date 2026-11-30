@@ -1,0 +1,89 @@
+# UAT Coverage Audit — AI Project Control
+
+**Audit baseline:** `ai-project-control-release-candidate` at `d226c308c021b02fb4318a1bac7076a04c3b9368`  
+**Audit type:** Repository and automated-test inventory. This is not final user acceptance or production certification.
+
+## 1. GitHub Actions evidence
+
+The following three workflow runs for the audit baseline completed successfully:
+
+| Workflow | Run ID | Result |
+|---|---:|---|
+| AI Project Control automated tests | 46261852139 | SUCCESS |
+| Project Control focused tests | 46261852047 | SUCCESS |
+| AI Project Control CI | 46261852099 | SUCCESS |
+
+The focused workflow includes a full repository `pytest -q` run. Earlier release-readiness evidence records 803 passed tests on code commit `e5f78840eead9ee997fda52846d04bfd8ef8585e`; do not attribute that exact count to the later documentation-only baseline unless the latest run log is inspected.
+
+## 2. Application page inventory
+
+The repository contains 10 operational Streamlit pages:
+
+1. Project Workspace
+2. Dated Cash Flow
+3. EVM Cost Control
+4. Telegram Executive Report
+5. Saved Project Financial Control
+6. Saved Portfolio COO Cockpit
+7. Workspace Backup Audit
+8. Primavera XER Drawing BOQ Intake
+9. AI Project Advisor
+10. Integrated Project Control Dashboard
+
+## 3. Existing UI smoke-test coverage
+
+`tests/test_primary_app_smoke.py` contains AppTest coverage for the root app and all 10 operational pages. The smoke checks verify that pages start without uncaught Streamlit exceptions. Additional interactions currently exercised include:
+
+- Generate integrated project view with a seeded saved project.
+- Load saved portfolio in the COO cockpit.
+
+**Limitation:** a page-start smoke test is not a full user journey. It does not prove every form, upload, validation branch, persistence action, export, external integration, or calculation is correct.
+
+## 4. Existing engine and integration test coverage
+
+| Area | Existing evidence in repository | Remaining acceptance check |
+|---|---|---|
+| Project Workspace / imports / persistence | Import mapping, upload reader, project store, workspace service, page smoke tests | Complete CSV/XLSX import-to-save-to-reload journey using controlled records |
+| EVM / cost | EVM engine and cost forecast tests; previously verified sample PV/EV/AC and SPI/CPI/EAC/VAC | Verify page-level inputs, period semantics, edge cases and saved-data reconciliation |
+| CPM / Primavera XER | Schedule engine, P6 relationship, lag/lead, duplicate-link, XER import tests | Verify imported XER records flow correctly into workspace, CPM, critical path and dashboard |
+| Schedule Monte Carlo | Schedule risk simulation tests; previous manual deterministic and linked-risk tests | Verify page-level risk input, assumptions, and displayed percentile dates |
+| Risk / Monte Carlo Cost | Risk cost simulation tests cover reproducibility, empty risk register, currency mismatch, invalid probabilities and impacts | Verify risk CSV import, persistence, project linkage and cost percentile/contingency display end-to-end |
+| Dated Cash Flow | Dated cash-flow tests cover actual/forecast separation, running balance, negative balance, currencies and validation | Verify UI transaction entry/import, save/reload, and reconciliation to source records |
+| Drawing-to-BOQ | Advanced import tests cover Gemini/Groq response normalization, retries, provider errors, bounded responses and conservative quantity evidence | Live provider request requires user-configured credentials; verify PDF upload, page analysis, draft review and QS approval workflow |
+| Resources / commitments | Resource optimization, loading, manpower/equipment, BOQ-resource integration and EVM/cashflow/resource reconciliation tests | Verify realistic capacity and commitment records through UI and integrated dashboard |
+| AI Advisor / recovery | AI narrative, recovery, action register, risk governance and decision tests | Verify page workflow against saved project evidence; external AI calls require configured provider |
+| Telegram reports | Message formatting, chunking, credential validation and token redaction tests | Live private/group delivery, permissions, rate limits and retries require configured Telegram credentials |
+| Saved financial / COO portfolio | Financial workspace, portfolio workspace, risk, resource, cashflow and decision brief tests | Verify save/reload and multi-project/currency scenarios in UI |
+| Backup / restore | Backup tests cover valid snapshot, source immutability, restore, safety copy and invalid restore | Verify UI export/import and post-restore reconciliation in a controlled disposable workspace |
+| Integrated dashboard | Engine integration tests and AppTest interaction with a seeded project | Verify all source modules are reflected consistently, including missing-data states and multiple projects |
+
+## 5. Important findings and boundaries
+
+- The automated test suite is substantial and covers many calculation engines and data services.
+- The AppTest suite launches every operational page, but only a small number of UI interactions are exercised.
+- Gemini/Groq and Telegram tests largely use mocked HTTP responses or validation paths; successful live delivery is not established by CI.
+- The documented release-readiness gates still include Windows startup, realistic end-to-end journeys, backup/restore drill, secrets review, access-control and deployment review.
+- Do not claim the product is production-ready based on CI success alone.
+- No production data, live Telegram messages, or live AI provider requests should be triggered as part of unattended CI.
+
+## 6. Recommended next UAT sequence
+
+1. Risk Register import → persistence → Monte Carlo Cost Risk → integrated dashboard.
+2. Dated Cash Flow input → save/reload → currency and balance reconciliation.
+3. Primavera XER import → activities/relationships → CPM/critical path → dashboard.
+4. Drawing PDF → Gemini or Groq analysis → draft BOQ → human QS review.
+5. Resource and commitment records → capacity/reconciliation → COO cockpit.
+6. AI Project Advisor → evidence-based recommendations and recovery scenario.
+7. Executive report generation and Telegram live delivery (only with explicit user approval).
+8. Backup → restore into a disposable workspace → record-count and financial reconciliation.
+9. Saved Project Financial Control and multi-project COO cockpit.
+10. Integrated dashboard final cross-module reconciliation.
+
+## 7. Acceptance status
+
+**Automated CI:** PASS for the three recorded workflow runs on the audit baseline.  
+**Page startup smoke coverage:** Present for all 10 pages.  
+**Full end-to-end UAT:** NOT YET COMPLETE.  
+**Production readiness:** NOT ESTABLISHED.
+
+Record each manual acceptance result with test data identifier, expected result, actual result, status, and evidence. Keep the release PR in Draft until the owner approves the completed acceptance evidence.
