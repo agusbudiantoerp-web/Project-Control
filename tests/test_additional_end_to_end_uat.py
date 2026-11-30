@@ -33,7 +33,7 @@ def test_dated_cashflow_page_submits_default_actual_and_forecast_transactions(
     submit = next(button for button in app.button if button.label == "Build cash-flow forecast")
     submit.click().run()
 
-    assert not app.exception, "\\n".join(str(error.message) for error in app.exception)
+    assert not app.exception, "\n".join(str(error.message) for error in app.exception)
     assert any(metric.label == "Transactions" and metric.value == "3" for metric in app.metric)
     assert any(metric.label == "Actual" and metric.value == "1" for metric in app.metric)
     assert any(metric.label == "Forecast" and metric.value == "2" for metric in app.metric)
@@ -53,24 +53,24 @@ def test_backup_page_prepares_downloadable_snapshot_from_saved_workspace(
     prepare = next(button for button in app.button if button.label == "Prepare SQLite backup")
     prepare.click().run()
 
-    assert not app.exception, "\\n".join(str(error.message) for error in app.exception)
+    assert not app.exception, "\n".join(str(error.message) for error in app.exception)
     assert any("Snapshot SQLite berhasil disiapkan" in item.value for item in app.success)
     backup_key = f"workspace_backup_bytes::{database_path}"
-    assert bytes(app.session_state[backup_key]).startswith(b"SQLite format 3\\x00")
+    assert bytes(app.session_state[backup_key]).startswith(b"SQLite format 3\x00")
 
 
 def test_primavera_xer_import_persists_activities_and_feeds_cpm(tmp_path):
-    xer = "\\n".join([
-        "%T\\tPROJECT",
-        "%F\\tproj_id\\tproj_name\\tproj_short_name",
-        "%R\\tP1\\tUAT Mining Schedule\\tP1",
-        "%T\\tTASK",
-        "%F\\ttask_id\\ttask_code\\tproj_id\\ttask_name\\ttarget_drtn_hr_cnt",
-        "%R\\t1\\tA1\\tP1\\tMobilisation\\t8",
-        "%R\\t2\\tA2\\tP1\\tProduction Start\\t16",
-        "%T\\tTASKPRED",
-        "%F\\ttask_id\\tpred_task_id\\tpred_type\\tlag_hr_cnt",
-        "%R\\t2\\t1\\tPR_FS\\t8",
+    xer = "\n".join([
+        "%T\tPROJECT",
+        "%F\tproj_id\tproj_name\tproj_short_name",
+        "%R\tP1\tUAT Mining Schedule\tP1",
+        "%T\tTASK",
+        "%F\ttask_id\ttask_code\tproj_id\ttask_name\ttarget_drtn_hr_cnt",
+        "%R\t1\tA1\tP1\tMobilisation\t8",
+        "%R\t2\tA2\tP1\tProduction Start\t16",
+        "%T\tTASKPRED",
+        "%F\ttask_id\tpred_task_id\tpred_type\tlag_hr_cnt",
+        "%R\t2\t1\tPR_FS\t8",
         "%E",
         "",
     ]).encode("latin-1")
