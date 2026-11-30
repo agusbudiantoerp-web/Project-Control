@@ -169,6 +169,10 @@ def calculate_evm(
         "status": "ASSESSED" if not gaps else "INSUFFICIENT_DATA",
         "data_gaps": gaps,
         "currency": str(project.get("currency", "")).strip().upper(),
+        "record_modes": {
+            "progress": progress_record_mode,
+            "actual_cost": actual_cost_record_mode,
+        },
         "method": {
             "SPI": "EV / PV",
             "CPI": "EV / AC",
