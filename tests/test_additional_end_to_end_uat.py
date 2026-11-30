@@ -101,3 +101,65 @@ def test_primavera_xer_import_persists_activities_and_feeds_cpm(tmp_path):
     assert result["status"] == "ASSESSED"
     assert result["project_duration_days"] == 4
     assert result["critical_path"] == ["A1", "A2"]
+
+
+
+def test_telegram_report_page_composes_preview_without_sending(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("PROJECT_CONTROL_DB", str(tmp_path / "telegram-ui.sqlite3"))
+    app = AppTest.from_file(
+        str(ROOT / "pages" / "04_Telegram_Executive_Report.py"),
+        default_timeout=45,
+    ).run()
+    app.text_input[0].set_value("UAT Mining Portfolio")
+    app.text_input[1].set_value("2026-11-30")
+    compose = next(button for button in app.button if button.label == "Generate message")
+    compose.click().run()
+
+    assert not app.exception, "\\n".join(str(error.message) for error in app.exception)
+    message = app.session_state["telegram_executive_message"]
+    assert "UAT Mining Portfolio" in message
+    assert "Status date: 2026-11-30" in message
+    assert "Screening information only" in message
+    assert any(item.label == "I have reviewed this message and authorize sending it to the configured Telegram chat." for item in app.checkbox)
+
+
+def test_saved_resource_records_feed_capacity_and_boq_schedule_resource_views(tmp_path):
+    from ai_project_control.boq_schedule_resource_integration import (
+        build_boq_schedule_resource_integration,
+    )
+    from ai_project_control.resource_loading_summary import build_resource_loading_summary
+
+    database_path = tmp_path / "resource-integration.sqlite3"
+    store = ProjectStore(database_path)
+    store.save_dataset("UAT-RESOURCE", "project_master", [{
+        "project_id": "UAT-RESOURCE",
+        "project_name": "Resource Integration UAT",
+        "currency": "IDR",
+        "BAC": 1_000_000,
+    }])
+    store.save_dataset("UAT-RESOURCE", "activities", [
+        {"project_id": "UAT-RESOURCE", "activity_id": "A1",
+         "duration_days": 3, "predecessors": ""},
+    ])
+    store.save_dataset("UAT-RESOURCE", "boq", [
+        {"project_id": "UAT-RESOURCE", "boq_id": "B1", "activity_id": "A1",
+         "quantity": 10, "unit": "m3", "unit_rate": 5, "currency": "IDR"},
+    ])
+    store.save_dataset("UAT-RESOURCE", "resources", [
+        {"project_id": "UAT-RESOURCE", "resource_id": "EX-01", "period": "2026-11",
+         "activity_id": "A1", "resource_type": "EQUIPMENT",
+         "planned_units": 8, "actual_units": 6, "capacity_units": 10, "unit": "hour"},
+    ])
+    workspace = store.load_project_workspace("UAT-RESOURCE")
+    integration = build_boq_schedule_resource_integration(
+        workspace["boq"], workspace["activities"], workspace["resources"]
+    )
+    loading = build_resource_loading_summary(workspace["resources"])
+
+    assert integration["status"] == "ASSESSED"
+    assert integration["rows"][0]["planned_resource_units"] == 8
+    assert integration["rows"][0]["boq_amount"] == 50
+    assert loading["rows"].iloc[0]["status"] == "WITHIN_CAPACITY"
+    assert loading["rows"].iloc[0]["planned_utilization_pct"] == 80
