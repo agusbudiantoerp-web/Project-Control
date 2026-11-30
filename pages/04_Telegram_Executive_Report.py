@@ -10,6 +10,7 @@ from ai_project_control.ui_theme import apply_project_control_theme
 from ai_project_control.telegram_executive_reporting import (
     build_telegram_executive_message,
     send_telegram_executive_message,
+    TelegramPartialDeliveryError,
 )
 
 st.set_page_config(page_title="Telegram Executive Report", page_icon="✈️", layout="wide")
@@ -59,5 +60,7 @@ if message:
                 bot_token=token, chat_id=chat_id, message=message,
             )
             st.success(f"Telegram accepted {len(result)} message part(s).")
+        except TelegramPartialDeliveryError as exc:
+            st.warning(str(exc) + " Jangan kirim ulang seluruh laporan sebelum memeriksa pesan yang sudah masuk.")
         except Exception:
             st.error("Telegram delivery failed. Check the configured credentials, chat permissions, network connectivity and server logs. Credentials are intentionally not displayed.")
