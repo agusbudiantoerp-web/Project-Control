@@ -97,6 +97,26 @@ def validate_project_control_data(tables: dict[str, Any]) -> dict[str, Any]:
                     issues.append({"severity": "ERROR", "code": "INVALID_SNAPSHOT_DATE",
                                    "table": table, "record": str(index), "field": "snapshot_date",
                                    "message": "snapshot_date must be a valid ISO date (YYYY-MM-DD)"})
+            if table in {"progress", "actual_cost", "resources"}:
+                raw_period = row.get("period")
+                if raw_period not in (None, ""):
+                    period = str(raw_period).strip()
+                    parts = period.split("-")
+                    valid_period = (
+                        len(period) == 7
+                        and len(parts) == 2
+                        and all(part.isdigit() for part in parts)
+                        and len(parts[0]) == 4
+                        and len(parts[1]) == 2
+                        and 1 <= int(parts[0]) <= 9999
+                        and 1 <= int(parts[1]) <= 12
+                    )
+                    if not valid_period:
+                        issues.append({
+                            "severity": "ERROR", "code": "INVALID_PERIOD",
+                            "table": table, "record": str(index), "field": "period",
+                            "message": "period must use the exact YYYY-MM format with month 01-12",
+                        })
             for field in NUMERIC_FIELDS.get(table, ()):
                 raw = row.get(field)
                 if raw in (None, ""):
