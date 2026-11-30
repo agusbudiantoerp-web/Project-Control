@@ -256,3 +256,21 @@ def test_snapshot_mode_keeps_latest_value_per_activity_and_boq_pair():
     assert result["EV"] == 450
     assert result["AC"] == 180
     assert result["source_record_counts"] == {"progress": 3, "actual_cost": 2}
+
+def test_cumulative_actual_cost_snapshots_are_selected_per_cost_code():
+    result = calculate_evm(
+        {"project_id": "P1", "BAC": 1000},
+        [{"project_id": "P1", "period": "2026-02", "activity_id": "A1",
+          "planned_value": 300, "earned_value": 250}],
+        [
+            {"project_id": "P1", "period": "2026-01", "cost_code": "C1",
+             "activity_id": "A1", "boq_id": "B1", "actual_cost": 100},
+            {"project_id": "P1", "period": "2026-02", "cost_code": "C1",
+             "activity_id": "A1", "boq_id": "B1", "actual_cost": 150},
+            {"project_id": "P1", "period": "2026-01", "cost_code": "C2",
+             "activity_id": "A1", "boq_id": "B1", "actual_cost": 200},
+        ],
+        actual_cost_record_mode="cumulative_snapshot",
+    )
+    assert result["AC"] == 350
+    assert result["source_record_counts"]["actual_cost"] == 2
