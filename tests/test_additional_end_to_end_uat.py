@@ -163,3 +163,133 @@ def test_saved_resource_records_feed_capacity_and_boq_schedule_resource_views(tm
     assert integration["rows"][0]["boq_amount"] == 50
     assert loading["rows"].iloc[0]["status"] == "WITHIN_CAPACITY"
     assert loading["rows"].iloc[0]["planned_utilization_pct"] == 80
+
+
+
+def test_drawing_groq_takeoff_normalizes_to_pending_boq_then_persists_after_review(
+    tmp_path, monkeypatch
+):
+    import json
+    import pandas as pd
+    from ai_project_control import advanced_import_service
+    from ai_project_control.core import takeoff_to_boq_draft
+
+    class FakeResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"choices": [{"message": {"content": json.dumps({
+                "items": [{
+                    "discipline": "Civil",
+                    "item_code": "CONC-01",
+                    "description": "Concrete footing",
+                    "unit": "m3",
+                    "quantity": 12.5,
+                    "dimensions": "2.5 x 2.0 x 0.5 m",
+                    "quantity_formula": "2.5*2.0*0.5*5",
+                    "dimension_check": "PASS",
+                    "drawing_reference": "S-01 / Detail A",
+                    "measurement_method": "Dimension takeoff",
+                    "confidence": "Medium",
+                    "assumptions": "Five identical footings shown",
+                }]
+            })}}]}
+
+    monkeypatch.setattr(advanced_import_service.requests, "post", lambda *a, **k: FakeResponse())
+    png = b"\\x89PNG\\r\\n\\x1a\\n" + b"fixture"
+    rows = advanced_import_service.analyze_drawing_page_with_groq(
+        png, "test-groq-key"
+    )
+    assert len(rows) == 1
+    assert rows[0]["quantity"] == 12.5
+    assert rows[0]["review_status"] == "PENDING_REVIEW"
+    assert rows[0]["dimension_check"] == "PASS"
+
+    takeoff = pd.DataFrame(rows)
+    draft = takeoff_to_boq_draft(takeoff)
+    assert draft.loc[0, "budget_quantity"] == 12.5
+    assert draft.loc[0, "unit_rate"] == ""
+    assert draft.loc[0, "review_status"] == "Pending Review"
+
+    database_path = tmp_path / "drawing-boq-review.sqlite3"
+    store = ProjectStore(database_path)
+    store.save_dataset("UAT-DRAWING", "project_master", [{
+        "project_id": "UAT-DRAWING", "project_name": "Drawing BOQ UAT",
+        "currency": "IDR", "BAC": 1000000,
+    }])
+    store.save_dataset("UAT-DRAWING", "wbs", [{
+        "project_id": "UAT-DRAWING", "wbs_id": "W1", "parent_wbs_id": "",
+        "wbs_name": "Civil Works",
+    }])
+    reviewed = rows[0] | {
+        "project_id": "UAT-DRAWING", "boq_id": "DWG-UAT-001",
+        "wbs_id": "W1", "review_status": "VERIFIED",
+        "unit_rate": None, "amount": None,
+    }
+    store.save_dataset("UAT-DRAWING", "boq", [reviewed], mode="upsert")
+    reloaded = store.load_dataset("UAT-DRAWING", "boq")
+    assert len(reloaded) == 1
+    assert reloaded[0]["wbs_id"] == "W1"
+    assert reloaded[0]["review_status"] == "VERIFIED"
+    assert reloaded[0]["amount"] is None
+
+
+def test_ai_project_advisor_page_generates_mocked_groq_advice_from_saved_workspace(
+    tmp_path, monkeypatch
+):
+    from ai_project_control import ai_narrative_advisor
+
+    class FakeResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"choices": [{"message": {"content":
+                "FAKTA: Data progres belum tersedia.\nREKOMENDASI: Lengkapi laporan progres."}}]}
+
+    monkeypatch.setenv("PROJECT_CONTROL_DB", str(tmp_path / "advisor-ui.sqlite3"))
+    monkeypatch.setenv("GROQ_API_KEY", "uat-mock-key")
+    monkeypatch.setattr(ai_narrative_advisor.requests, "post", lambda *a, **k: FakeResponse())
+    _seed_project(tmp_path / "advisor-ui.sqlite3", "UAT-ADVISOR")
+
+    app = AppTest.from_file(
+        str(ROOT / "pages" / "09_AI_Project_Advisor.py"),
+        default_timeout=45,
+    ).run()
+    assert not app.exception, "\\n".join(str(error.message) for error in app.exception)
+    consent = next(item for item in app.checkbox if "Saya menyetujui metrik proyek" in item.label)
+    consent.check().run()
+    generate = next(button for button in app.button if button.label == "Generate AI project analysis")
+    generate.click().run()
+
+    assert not app.exception, "\\n".join(str(error.message) for error in app.exception)
+    result = app.session_state["pc_ai_advisor_result_UAT-ADVISOR"]
+    assert result["ok"] is True
+    assert "Lengkapi laporan progres" in result["text"]
+    assert any("FAKTA:" in item.value for item in app.markdown)
+
+
+def test_integrated_dashboard_page_generates_persisted_project_snapshot(
+    tmp_path, monkeypatch
+):
+    from tests.test_integrated_project_dashboard import _seed_workspace
+
+    database_path = tmp_path / "dashboard-ui.sqlite3"
+    monkeypatch.setenv("PROJECT_CONTROL_DB", str(database_path))
+    _seed_workspace(database_path)
+    app = AppTest.from_file(
+        str(ROOT / "pages" / "10_Integrated_Project_Control_Dashboard.py"),
+        default_timeout=60,
+    ).run()
+    assert not app.exception, "\\n".join(str(error.message) for error in app.exception)
+    generate = next(button for button in app.button if button.label == "Generate integrated project view")
+    generate.click().run()
+
+    assert not app.exception, "\\n".join(str(error.message) for error in app.exception)
+    result = app.session_state["integrated_project_dashboard_result"]
+    assert result["project_id"] == "P-INT-01"
+    assert result["evm"]["SPI"] == 0.9
+    assert result["risk_cost"]["status"] == "ASSESSED"
+    assert result["cpm"]["project_duration_days"] == 8
+    assert any(metric.label == "P80 contingency" for metric in app.metric)
