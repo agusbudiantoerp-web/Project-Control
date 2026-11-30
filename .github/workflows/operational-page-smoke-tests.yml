@@ -4,10 +4,8 @@ on:
   push:
     branches: [audit-operational-page-smoke-tests]
     paths:
-      - "pages/04_Telegram_Executive_Report.py"
-      - "pages/07_Workspace_Backup_Audit.py"
-      - "pages/08_Primavera_XER_Drawing_BOQ_Intake.py"
-      - "pages/10_Integrated_Project_Control_Dashboard.py"
+      - "app.py"
+      - "pages/**"
       - "tests/test_operational_pages_smoke.py"
       - "requirements.txt"
       - "ai_project_control/**"
@@ -43,6 +41,6 @@ jobs:
           pip install -r ai_project_control/requirements.txt
           pip install pytest
       - name: Compile operational pages
-        run: python -m compileall -q pages/04_Telegram_Executive_Report.py pages/07_Workspace_Backup_Audit.py pages/08_Primavera_XER_Drawing_BOQ_Intake.py pages/10_Integrated_Project_Control_Dashboard.py
+        run: python -m compileall -q app.py pages
       - name: Run Streamlit page smoke tests
         run: python -m pytest -q tests/test_operational_pages_smoke.py
