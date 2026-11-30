@@ -43,3 +43,8 @@ jobs:
             tests/test_workspace_backup.py \
             ai_project_control/tests/test_schedule_engine_p6_relationships.py \
             ai_project_control/tests/test_xer_duplicate_relationships.py
+      - name: Run complete root Project Control test suite
+        run: python -m pytest -q tests
+      - name: Run complete AI Project Control engine test suite
+        working-directory: ai_project_control
+        run: python -m pytest -q tests
