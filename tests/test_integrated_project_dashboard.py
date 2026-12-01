@@ -141,3 +141,34 @@ def test_integrated_dashboard_s_curve_uses_union_of_progress_and_cost_periods(tm
         {"period": "2026-02", "planned_value": 100, "earned_value": 80, "actual_cost": 60},
         {"period": "2026-03", "planned_value": 150, "earned_value": 120, "actual_cost": 60},
     ]
+
+
+def test_integrated_dashboard_cumulative_cost_s_curve_uses_cost_code_identity(tmp_path):
+    db = tmp_path / "shared_activity_cost_codes.sqlite3"
+    store = ProjectStore(db)
+    store.save_dataset("P-COST-CODES", "project_master", [{
+        "project_id": "P-COST-CODES", "project_name": "Shared Activity Cost Codes",
+        "currency": "IDR", "BAC": 1000,
+        "progress_record_mode": "cumulative_snapshot",
+        "actual_cost_record_mode": "cumulative_snapshot",
+    }])
+    store.save_dataset("P-COST-CODES", "progress", [
+        {"project_id": "P-COST-CODES", "activity_id": "A1", "boq_id": "B1",
+         "period": "2026-01", "planned_value": 100, "earned_value": 80},
+    ])
+    store.save_dataset("P-COST-CODES", "actual_cost", [
+        {"project_id": "P-COST-CODES", "cost_code": "C1", "activity_id": "A1",
+         "boq_id": "B1", "period": "2026-01", "actual_cost": 100},
+        {"project_id": "P-COST-CODES", "cost_code": "C1", "activity_id": "A1",
+         "boq_id": "B1", "period": "2026-02", "actual_cost": 150},
+        {"project_id": "P-COST-CODES", "cost_code": "C2", "activity_id": "A1",
+         "boq_id": "B1", "period": "2026-01", "actual_cost": 200},
+    ])
+    store.close()
+
+    result = build_integrated_project_dashboard(db, "P-COST-CODES", as_of_period="2026-02")
+    assert result["evm"]["AC"] == 350
+    assert result["s_curve"] == [
+        {"period": "2026-01", "planned_value": 100, "earned_value": 80, "actual_cost": 300},
+        {"period": "2026-02", "planned_value": 100, "earned_value": 80, "actual_cost": 350},
+    ]
