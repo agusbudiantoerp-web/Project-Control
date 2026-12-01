@@ -46,8 +46,14 @@ def _select_record_window(rows: list[dict[str, Any]], mode: str, label: str) -> 
     if mode != "cumulative_snapshot":
         raise ValueError(f"{label}_record_mode must be period_delta or cumulative_snapshot")
     def identity(row: dict[str, Any]) -> tuple[tuple[str, str], ...]:
-        # EVM progress is keyed by activity + BOQ; a single activity may
-        # legitimately report multiple BOQ items in the same period.
+        # Actual-cost snapshots are separate series per cost code, even when
+        # multiple codes point to the same activity and BOQ.
+        if label == "actual_cost":
+            for field in ("cost_code", "record_id", "transaction_id", "id"):
+                if row.get(field) not in (None, ""):
+                    return ((field, str(row[field]).strip()),)
+        # Progress snapshots are keyed by activity + BOQ; a single activity
+        # may legitimately report multiple BOQ items in the same period.
         for fields in (("activity_id", "boq_id"), ("task_id", "rsrc_id")):
             if all(row.get(field) not in (None, "") for field in fields):
                 return tuple((field, str(row[field]).strip()) for field in fields)
