@@ -74,6 +74,24 @@ jobs:
             fi
             echo "::endgroup::"
           done
+      - name: Assert integrated S-curve and EVM regression coverage
+        run: |
+          set -e
+          grep -q "def _select_s_curve_snapshot_rows" ai_project_control/integrated_project_dashboard.py
+          grep -q "record_modes" ai_project_control/evm_engine.py
+          grep -q 'if label == "actual_cost"' ai_project_control/evm_engine.py
+          for test_name in \
+            test_integrated_dashboard_carries_forward_latest_cumulative_snapshots \
+            test_integrated_dashboard_s_curve_uses_union_of_progress_and_cost_periods \
+            test_integrated_dashboard_cumulative_cost_s_curve_uses_cost_code_identity \
+            test_integrated_dashboard_s_curve_does_not_display_mixed_currency_values \
+            test_integrated_dashboard_defaults_blank_evm_record_modes_to_period_delta
+          do
+            grep -q "def $test_name" tests/test_integrated_project_dashboard.py
+            echo "Verified: $test_name"
+          done
+          echo "Integrated dashboard tests:"
+          grep -n "^def test_" tests/test_integrated_project_dashboard.py
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
