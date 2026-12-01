@@ -122,15 +122,20 @@ def build_boq_schedule_resource_integration(
         bucket = resource_by_activity.setdefault(activity_id, {
             "resource_count": 0, "planned_resource_units": 0.0,
             "capacity_complete": True, "capacity_by_resource": [],
-            "resource_types": set(), "resource_units": set(), "demand_by_unit": {},
+            "resource_types": set(), "resource_units": set(), "demand_by_type_unit": {},
         })
         bucket["resource_count"] += 1
         unit = str(row.get("unit", "UNSPECIFIED")).strip() or "UNSPECIFIED"
-        bucket["demand_by_unit"][unit] = _safe_add(bucket["demand_by_unit"].get(unit, 0.0), demand, "planned resource demand", resource_id)
+        resource_type = str(row.get("resource_type", "OTHER")).strip().upper() or "OTHER"
+        type_unit = (resource_type, unit)
+        bucket["demand_by_type_unit"][type_unit] = _safe_add(
+            bucket["demand_by_type_unit"].get(type_unit, 0.0),
+            demand, "planned resource demand", resource_id,
+        )
         bucket["capacity_by_resource"].append(capacity)
         if capacity is None:
             bucket["capacity_complete"] = False
-        bucket["resource_types"].add(str(row.get("resource_type", "OTHER")).upper())
+        bucket["resource_types"].add(resource_type)
         bucket["resource_units"].add(unit)
 
     cpm_by_id = {row["activity_id"]: row for row in cpm.get("activities", [])}
@@ -153,8 +158,11 @@ def build_boq_schedule_resource_integration(
             "boq_amount": round(next(iter(boq["amount_by_currency"].values())), 2) if boq and boq["boq_amount_complete"] and len(boq["currencies"]) == 1 else None,
             "boq_amount_by_currency": "; ".join(f"{currency}: {value:.2f}" for currency, value in sorted(boq["amount_by_currency"].items())) if boq else None,
             "resource_count": resources["resource_count"] if resources else 0,
-            "planned_resource_units": round(next(iter(resources["demand_by_unit"].values())), 3) if resources and len(resources["demand_by_unit"]) == 1 else None,
-            "planned_resource_units_by_unit": "; ".join(f"{unit}: {value:g}" for unit, value in sorted(resources["demand_by_unit"].items())) if resources else None,
+            "planned_resource_units": round(next(iter(resources["demand_by_type_unit"].values())), 3) if resources and len(resources["demand_by_type_unit"]) == 1 else None,
+            "planned_resource_units_by_unit": "; ".join(
+                f"{resource_type}/{unit}: {value:g}"
+                for (resource_type, unit), value in sorted(resources["demand_by_type_unit"].items())
+            ) if resources else None,
             "resource_types": ", ".join(sorted(resources["resource_types"])) if resources else None,
             "resource_units": ", ".join(sorted(resources["resource_units"])) if resources else None,
             "status": "LINKED" if boq and resources and schedule else "PARTIAL_LINK",
