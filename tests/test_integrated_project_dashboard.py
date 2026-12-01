@@ -112,3 +112,32 @@ def test_integrated_dashboard_carries_forward_latest_cumulative_snapshots(tmp_pa
         {"period": "2026-01", "planned_value": 300, "earned_value": 260, "actual_cost": 300},
         {"period": "2026-02", "planned_value": 350, "earned_value": 300, "actual_cost": 350},
     ]
+
+
+def test_integrated_dashboard_s_curve_uses_union_of_progress_and_cost_periods(tmp_path):
+    db = tmp_path / "disjoint_periods.sqlite3"
+    store = ProjectStore(db)
+    store.save_dataset("P-DISJOINT", "project_master", [{
+        "project_id": "P-DISJOINT", "project_name": "Disjoint Periods",
+        "currency": "IDR", "BAC": 1000,
+        "progress_record_mode": "period_delta",
+        "actual_cost_record_mode": "period_delta",
+    }])
+    store.save_dataset("P-DISJOINT", "progress", [
+        {"project_id": "P-DISJOINT", "activity_id": "A1", "period": "2026-01",
+         "planned_value": 100, "earned_value": 80},
+        {"project_id": "P-DISJOINT", "activity_id": "A1", "period": "2026-03",
+         "planned_value": 50, "earned_value": 40},
+    ])
+    store.save_dataset("P-DISJOINT", "actual_cost", [
+        {"project_id": "P-DISJOINT", "cost_code": "C1", "period": "2026-02",
+         "actual_cost": 60},
+    ])
+    store.close()
+
+    result = build_integrated_project_dashboard(db, "P-DISJOINT", as_of_period="2026-03")
+    assert result["s_curve"] == [
+        {"period": "2026-01", "planned_value": 100, "earned_value": 80, "actual_cost": None},
+        {"period": "2026-02", "planned_value": 100, "earned_value": 80, "actual_cost": 60},
+        {"period": "2026-03", "planned_value": 150, "earned_value": 120, "actual_cost": 60},
+    ]
