@@ -387,10 +387,26 @@ def import_xer_to_workspace(
     if mode not in {"upsert", "replace"}:
         raise ValueError("XER import mode must be upsert or replace")
     existing_wbs = store.load_dataset(project_id, "wbs")
+    existing_activities = store.load_dataset(project_id, "activities")
+    incoming_wbs_ids = {str(row.get("wbs_id", "")).strip() for row in prepared["wbs"]}
+    incoming_activity_ids = {str(row.get("activity_id", "")).strip() for row in prepared["activities"]}
+    retained_wbs = [
+        str(row.get("wbs_id", "")).strip() for row in existing_wbs
+        if str(row.get("wbs_id", "")).strip() not in incoming_wbs_ids
+    ] if mode == "upsert" else []
+    retained_activities = [
+        str(row.get("activity_id", "")).strip() for row in existing_activities
+        if str(row.get("activity_id", "")).strip() not in incoming_activity_ids
+    ] if mode == "upsert" else []
     if mode == "replace" and existing_wbs and not prepared["wbs"]:
         raise ValueError(
             "Replace was blocked because the selected XER contains no WBS rows; "
             "the existing WBS dataset was left unchanged."
+        )
+    if mode == "replace" and existing_activities and not prepared["activities"]:
+        raise ValueError(
+            "Replace was blocked because the selected XER contains no activity rows; "
+            "the existing activity dataset was left unchanged."
         )
     existing = store.load_dataset(project_id, "project_master")
     master = dict(existing[0]) if existing else {}
@@ -408,7 +424,14 @@ def import_xer_to_workspace(
         "activities": prepared["activities"],
     }
     saved = store.save_datasets(project_id, datasets, mode=mode)
-    return {**prepared, "saved": saved, "status": "COMMITTED"}
+    reconciliation = {
+        "mode": mode,
+        "retained_wbs_count": len(retained_wbs),
+        "retained_wbs_ids": retained_wbs,
+        "retained_activity_count": len(retained_activities),
+        "retained_activity_ids": retained_activities,
+    }
+    return {**prepared, "saved": saved, "reconciliation": reconciliation, "status": "COMMITTED"}
 
 
 def _post_gemini_with_503_retry(endpoint: str, *, headers: dict[str, str], payload: dict[str, Any], timeout: float):

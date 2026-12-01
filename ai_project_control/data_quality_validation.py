@@ -328,6 +328,10 @@ def validate_project_control_data(tables: dict[str, Any]) -> dict[str, Any]:
         pid = str(row.get("project_id", "")).strip()
         boq_id = str(row.get("boq_id", "") or "").strip()
         wbs_id = str(row.get("wbs_id", "") or "").strip()
+        activity_id = str(row.get("activity_id", "") or "").strip()
+        if activity_id and pid in activities_by_project and activity_id not in activities_by_project[pid]:
+            add_link_issue("UNKNOWN_COST_ACTIVITY", "actual_cost", index, "activity_id",
+                           f"Actual-cost activity {activity_id} does not exist in project {pid}")
         if boq_id and pid in boq_by_project and boq_id not in boq_by_project[pid]:
             add_link_issue("UNKNOWN_COST_BOQ", "actual_cost", index, "boq_id",
                            f"Actual-cost BOQ {boq_id} does not exist in project {pid}")
@@ -335,6 +339,11 @@ def validate_project_control_data(tables: dict[str, Any]) -> dict[str, Any]:
             add_link_issue("UNKNOWN_COST_WBS", "actual_cost", index, "wbs_id",
                            f"Actual-cost WBS {wbs_id} does not exist in project {pid}")
         boq = boq_by_project.get(pid, {}).get(boq_id)
+        if boq and activity_id:
+            boq_activity_id = str(boq.get("activity_id", "") or "").strip()
+            if boq_activity_id and boq_activity_id != activity_id:
+                add_link_issue("COST_ACTIVITY_BOQ_MISMATCH", "actual_cost", index, "activity_id",
+                               f"Actual cost activity {activity_id} does not match BOQ {boq_id} activity {boq_activity_id}")
         if boq and wbs_id and str(boq.get("wbs_id", "") or "").strip() and wbs_id != str(boq.get("wbs_id")).strip():
             add_link_issue("COST_BOQ_WBS_MISMATCH", "actual_cost", index, "wbs_id",
                            f"Actual cost BOQ {boq_id} and WBS {wbs_id} do not match")

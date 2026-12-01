@@ -229,3 +229,41 @@ def test_boq_and_progress_wbs_consistency_is_enforced():
     codes = {issue["code"] for issue in result["issues"]}
     assert "BOQ_ACTIVITY_WBS_MISMATCH" in codes
     assert "PROGRESS_ACTIVITY_BOQ_WBS_MISMATCH" in codes
+
+
+def test_actual_cost_activity_reference_must_exist():
+    result = validate_project_control_data({
+        "project_master": [{"project_id": "P1"}],
+        "activities": [{"project_id": "P1", "activity_id": "A1"}],
+        "actual_cost": [
+            {"project_id": "P1", "period": "2026-11", "cost_code": "C1",
+             "activity_id": "A1", "actual_cost": 100},
+            {"project_id": "P1", "period": "2026-11", "cost_code": "C2",
+             "activity_id": "REMOVED-ACTIVITY", "actual_cost": 50},
+        ],
+    })
+    issues = [item for item in result["issues"] if item["code"] == "UNKNOWN_COST_ACTIVITY"]
+    assert len(issues) == 1
+    assert issues[0]["record"] == "1"
+    assert issues[0]["field"] == "activity_id"
+
+
+def test_actual_cost_activity_must_match_linked_boq_activity():
+    result = validate_project_control_data({
+        "project_master": [{"project_id": "P1"}],
+        "activities": [
+            {"project_id": "P1", "activity_id": "A1"},
+            {"project_id": "P1", "activity_id": "A2"},
+        ],
+        "boq": [{
+            "project_id": "P1", "boq_id": "B1", "activity_id": "A1",
+            "quantity": 1, "unit_rate": 10, "amount": 10,
+        }],
+        "actual_cost": [{
+            "project_id": "P1", "period": "2026-11", "cost_code": "C1",
+            "activity_id": "A2", "boq_id": "B1", "actual_cost": 50,
+        }],
+    })
+    issues = [item for item in result["issues"] if item["code"] == "COST_ACTIVITY_BOQ_MISMATCH"]
+    assert len(issues) == 1
+    assert issues[0]["field"] == "activity_id"
