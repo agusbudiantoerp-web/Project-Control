@@ -188,9 +188,26 @@ def build_integrated_project_dashboard(
             workspace["actual_cost"], ("actual_cost",),
             actual_cost_mode, as_of_period,
         )
+        progress_by_period = {row["period"]: row for row in s_curve}
         cost_by_period = {row["period"]: row["actual_cost"] for row in cost_curve}
-        for row in s_curve:
-            row["actual_cost"] = cost_by_period.get(row["period"])
+        # Use the union of progress and cost periods. Both series are cumulative,
+        # so a period with no new row in one dataset carries forward its last
+        # assessed value instead of disappearing from the shared chart timeline.
+        periods = sorted(set(progress_by_period) | set(cost_by_period))
+        merged_curve: list[dict[str, Any]] = []
+        previous = {"planned_value": None, "earned_value": None, "actual_cost": None}
+        for period in periods:
+            progress_point = progress_by_period.get(period)
+            point: dict[str, Any] = {"period": period}
+            for field in ("planned_value", "earned_value"):
+                if progress_point is not None:
+                    previous[field] = progress_point[field]
+                point[field] = previous[field]
+            if period in cost_by_period:
+                previous["actual_cost"] = cost_by_period[period]
+            point["actual_cost"] = previous["actual_cost"]
+            merged_curve.append(point)
+        s_curve = merged_curve
 
         return {
             "project": project,
