@@ -833,11 +833,11 @@ def test_xer_replace_is_blocked_when_export_has_wbs_but_no_activity_rows(tmp_pat
     )
     old_activities = store.load_dataset("P1", "activities")
     no_tasks = SINGLE_PROJECT_XER.replace(
-        b"%T\\tTASK\\n%F\\tproj_id\\ttask_id\\ttask_code\\ttask_name\\twbs_id\\ttarget_drtn_hr_cnt\\ttarget_start_date\\ttarget_end_date\\n"
-        b"%R\\tP6-1\\tT1\\tA1\\tExcavate\\tW1\\t80\\t2026-01-01 08:00\\t2026-01-10 17:00\\n"
-        b"%R\\tP6-1\\tT2\\tA2\\tPour Concrete\\tW1\\t40\\t2026-01-11 08:00\\t2026-01-15 17:00\\n",
+        b"%T\tTASK\n%F\tproj_id\ttask_id\ttask_code\ttask_name\twbs_id\ttarget_drtn_hr_cnt\ttarget_start_date\ttarget_end_date\n"
+        b"%R\tP6-1\tT1\tA1\tExcavate\tW1\t80\t2026-01-01 08:00\t2026-01-10 17:00\n"
+        b"%R\tP6-1\tT2\tA2\tPour Concrete\tW1\t40\t2026-01-11 08:00\t2026-01-15 17:00\n",
         b"",
-    ).replace(b"%T\\tTASKPRED\\n%F\\tproj_id\\ttask_id\\tpred_task_id\\n%R\\tP6-1\\tT2\\tT1\\n", b"")
+    ).replace(b"%T\tTASKPRED\n%F\tproj_id\ttask_id\tpred_task_id\n%R\tP6-1\tT2\tT1\n", b"")
 
     with pytest.raises(ValueError, match="no activity rows"):
         import_xer_to_workspace(
