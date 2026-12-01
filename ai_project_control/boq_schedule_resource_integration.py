@@ -68,7 +68,17 @@ def build_boq_schedule_resource_integration(
 
     ensure_unique_ids(activities, "activity_id", "ACTIVITY", "activity")
     ensure_unique_ids(boq_rows, "boq_id", "BOQ", "BOQ")
-    ensure_unique_ids(resource_rows, "resource_id", "RESOURCE", "resource")
+    resource_keys: set[tuple[str, str]] = set()
+    for index, row in enumerate(resource_rows):
+        resource_id = str(row.get("resource_id", f"RESOURCE-{index+1}")).strip()
+        period = str(row.get("period", "")).strip()
+        if not resource_id:
+            raise ValueError("resource ID must not be blank")
+        key = (resource_id, period)
+        if key in resource_keys:
+            suffix = f" in period {period}" if period else ""
+            raise ValueError(f"Duplicate resource ID: {resource_id}{suffix}")
+        resource_keys.add(key)
 
     cpm = calculate_critical_path(activities)
     if cpm["status"] not in {"ASSESSED", "NO_ACTIVITIES"}:
@@ -120,16 +130,21 @@ def build_boq_schedule_resource_integration(
         demand = _number(row.get("planned_units"), "planned_units", resource_id, required=True)
         capacity = _number(row.get("capacity_units"), "capacity_units", resource_id)
         bucket = resource_by_activity.setdefault(activity_id, {
-            "resource_count": 0, "planned_resource_units": 0.0,
+            "resource_ids": set(), "resource_record_count": 0,
             "capacity_complete": True, "capacity_by_resource": [],
-            "resource_types": set(), "resource_units": set(), "demand_by_type_unit": {},
+            "resource_types": set(), "resource_units": set(), "demand_by_period_type_unit": {},
+            "resource_periods": set(),
         })
-        bucket["resource_count"] += 1
+        bucket["resource_record_count"] += 1
+        bucket["resource_ids"].add(resource_id)
+        period = str(row.get("period", "")).strip()
+        period_key = period or "UNSPECIFIED PERIOD"
+        bucket["resource_periods"].add(period_key)
         unit = str(row.get("unit", "UNSPECIFIED")).strip() or "UNSPECIFIED"
         resource_type = str(row.get("resource_type", "OTHER")).strip().upper() or "OTHER"
-        type_unit = (resource_type, unit)
-        bucket["demand_by_type_unit"][type_unit] = _safe_add(
-            bucket["demand_by_type_unit"].get(type_unit, 0.0),
+        period_type_unit = (period_key, resource_type, unit)
+        bucket["demand_by_period_type_unit"][period_type_unit] = _safe_add(
+            bucket["demand_by_period_type_unit"].get(period_type_unit, 0.0),
             demand, "planned resource demand", resource_id,
         )
         bucket["capacity_by_resource"].append(capacity)
@@ -157,11 +172,19 @@ def build_boq_schedule_resource_integration(
             "boq_units": ", ".join(sorted(boq["boq_units"])) if boq else None,
             "boq_amount": round(next(iter(boq["amount_by_currency"].values())), 2) if boq and boq["boq_amount_complete"] and len(boq["currencies"]) == 1 else None,
             "boq_amount_by_currency": "; ".join(f"{currency}: {value:.2f}" for currency, value in sorted(boq["amount_by_currency"].items())) if boq else None,
-            "resource_count": resources["resource_count"] if resources else 0,
-            "planned_resource_units": round(next(iter(resources["demand_by_type_unit"].values())), 3) if resources and len(resources["demand_by_type_unit"]) == 1 else None,
+            "resource_count": len(resources["resource_ids"]) if resources else 0,
+            "resource_record_count": resources["resource_record_count"] if resources else 0,
+            "resource_periods": ", ".join(sorted(resources["resource_periods"])) if resources else None,
+            "planned_resource_units": round(next(iter(resources["demand_by_period_type_unit"].values())), 3)
+                if resources and len(resources["demand_by_period_type_unit"]) == 1 else None,
             "planned_resource_units_by_unit": "; ".join(
-                f"{resource_type}/{unit}: {value:g}"
-                for (resource_type, unit), value in sorted(resources["demand_by_type_unit"].items())
+                (
+                    f"{resource_type}/{unit}: {value:g}"
+                    if period == "UNSPECIFIED PERIOD"
+                    else f"{period} | {resource_type}/{unit}: {value:g}"
+                )
+                for (period, resource_type, unit), value
+                in sorted(resources["demand_by_period_type_unit"].items())
             ) if resources else None,
             "resource_types": ", ".join(sorted(resources["resource_types"])) if resources else None,
             "resource_units": ", ".join(sorted(resources["resource_units"])) if resources else None,
