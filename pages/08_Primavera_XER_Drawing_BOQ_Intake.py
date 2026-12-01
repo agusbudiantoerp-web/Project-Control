@@ -145,6 +145,17 @@ with st.expander("A. Import Primavera P6 XER", expanded=True):
                     f"XER imported: {result['saved']['wbs']['saved_count']} WBS and "
                     f"{result['saved']['activities']['saved_count']} activities saved."
                 )
+                reconciliation = result.get("reconciliation", {})
+                retained_wbs = reconciliation.get("retained_wbs_ids", [])
+                retained_activities = reconciliation.get("retained_activity_ids", [])
+                if retained_wbs or retained_activities:
+                    st.warning(
+                        "Upsert kept records not present in this XER export. "
+                        f"Retained WBS: {len(retained_wbs)}; "
+                        f"retained activities: {len(retained_activities)}. "
+                        "Review these legacy records; use Replace only after resolving "
+                        "their links to progress, actual cost, BOQ and resources."
+                    )
                 if mode == "replace":
                     st.session_state[replace_nonce_key] = replace_nonce + 1
         except (TypeError, ValueError, OSError, sqlite3.Error) as exc:
