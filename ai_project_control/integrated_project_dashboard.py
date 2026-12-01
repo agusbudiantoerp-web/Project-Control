@@ -8,7 +8,7 @@ from typing import Any
 
 from .boq_schedule_resource_integration import build_boq_schedule_resource_integration
 from .cost_forecast import build_cost_forecast
-from .evm_engine import calculate_evm
+from .evm_engine import _select_record_window, calculate_evm
 from .project_store import ProjectStore
 from .resource_loading_summary import build_resource_loading_summary
 from .risk_cost_simulation import build_risk_cost_simulation
@@ -68,13 +68,40 @@ def _period_series(
                     if not math.isfinite(running[field]):
                         complete[field] = False
                 totals[period][field] = running[field] if complete[field] else None
-    elif record_mode != "cumulative_snapshot":
+        return [
+            {"period": period, **totals[period]}
+            for period in sorted(totals)
+        ]
+
+    if record_mode != "cumulative_snapshot":
         raise ValueError("Record mode must be period_delta or cumulative_snapshot")
 
-    return [
-        {"period": period, **totals[period]}
-        for period in sorted(totals)
-    ]
+    # For every chart period, carry forward each entity's latest known snapshot.
+    # This mirrors calculate_evm's snapshot selection, rather than dropping
+    # entities that did not submit a new row in the current period.
+    result: list[dict[str, Any]] = []
+    for period in sorted(totals):
+        selected = _select_record_window(
+            [row for row in rows if str(row.get("period", "")).strip() <= period],
+            record_mode,
+            "s_curve",
+        )
+        row_values: dict[str, list[float | None]] = {field: [] for field in fields}
+        for row in selected:
+            for field in fields:
+                row_values[field].append(_finite(row.get(field)))
+        point: dict[str, Any] = {"period": period}
+        for field, values in row_values.items():
+            if not values or any(value is None or value < 0 for value in values):
+                point[field] = None
+            else:
+                try:
+                    total = math.fsum(value for value in values if value is not None)
+                except OverflowError:
+                    total = float("nan")
+                point[field] = total if math.isfinite(total) else None
+        result.append(point)
+    return result
 
 
 def build_integrated_project_dashboard(
