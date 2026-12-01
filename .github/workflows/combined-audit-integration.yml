@@ -56,7 +56,7 @@ jobs:
             audit-actual-cost-activity-link
           do
             echo "::group::Merge $branch"
-            git merge --no-edit --no-ff "origin/$branch"
+            git merge --strategy-option=union --no-edit --no-ff "origin/$branch"
             echo "::endgroup::"
           done
       - name: Install dependencies
