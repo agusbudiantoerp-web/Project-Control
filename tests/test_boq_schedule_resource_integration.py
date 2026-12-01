@@ -150,3 +150,53 @@ def test_does_not_combine_manpower_and_equipment_with_same_unit():
     row = result["rows"][0]
     assert row["planned_resource_units"] is None
     assert row["planned_resource_units_by_unit"] == "EQUIPMENT/hour: 12; MANPOWER/hour: 8"
+
+
+def test_resource_records_for_same_id_are_kept_separate_by_period():
+    activities = [{"activity_id": "A", "duration_days": 5}]
+    resources = [
+        {"resource_id": "EX1", "activity_id": "A", "resource_type": "EQUIPMENT",
+         "planned_units": 10, "capacity_units": 12, "unit": "hour", "period": "2026-01"},
+        {"resource_id": "EX1", "activity_id": "A", "resource_type": "EQUIPMENT",
+         "planned_units": 15, "capacity_units": 12, "unit": "hour", "period": "2026-02"},
+    ]
+    result = build_boq_schedule_resource_integration([], activities, resources)
+    row = result["rows"][0]
+    assert row["resource_count"] == 1
+    assert row["resource_record_count"] == 2
+    assert row["resource_periods"] == "2026-01, 2026-02"
+    assert row["planned_resource_units"] is None
+    assert row["planned_resource_units_by_unit"] == (
+        "2026-01 | EQUIPMENT/hour: 10; 2026-02 | EQUIPMENT/hour: 15"
+    )
+
+
+def test_resource_records_same_id_same_period_are_rejected():
+    activities = [{"activity_id": "A", "duration_days": 1}]
+    resources = [
+        {"resource_id": "EX1", "activity_id": "A", "planned_units": 10,
+         "unit": "hour", "period": "2026-01"},
+        {"resource_id": "EX1", "activity_id": "A", "planned_units": 12,
+         "unit": "hour", "period": "2026-01"},
+    ]
+    with pytest.raises(ValueError, match="Duplicate resource ID"):
+        build_boq_schedule_resource_integration([], activities, resources)
+
+
+def test_resource_demand_is_not_combined_across_periods_or_resource_types():
+    activities = [{"activity_id": "A", "duration_days": 1}]
+    resources = [
+        {"resource_id": "OP1", "activity_id": "A", "resource_type": "MANPOWER",
+         "planned_units": 8, "unit": "hour", "period": "2026-01"},
+        {"resource_id": "EX1", "activity_id": "A", "resource_type": "EQUIPMENT",
+         "planned_units": 12, "unit": "hour", "period": "2026-01"},
+        {"resource_id": "OP1", "activity_id": "A", "resource_type": "MANPOWER",
+         "planned_units": 9, "unit": "hour", "period": "2026-02"},
+    ]
+    result = build_boq_schedule_resource_integration([], activities, resources)
+    row = result["rows"][0]
+    assert row["planned_resource_units"] is None
+    assert row["planned_resource_units_by_unit"] == (
+        "2026-01 | EQUIPMENT/hour: 12; 2026-01 | MANPOWER/hour: 8; "
+        "2026-02 | MANPOWER/hour: 9"
+    )
