@@ -74,6 +74,30 @@ jobs:
             fi
             echo "::endgroup::"
           done
+      - name: Restore additive S-curve tests from PR #12 after resource audit merge
+        run: |
+          python - <<'PY'
+          import ast
+          import subprocess
+          from pathlib import Path
+
+          target = Path("tests/test_integrated_project_dashboard.py")
+          source = subprocess.check_output(
+              ["git", "show", "origin/audit-cumulative-s-curve-snapshots:tests/test_integrated_project_dashboard.py"],
+              text=True,
+          )
+          current = target.read_text(encoding="utf-8")
+          source_tree = ast.parse(source)
+          current_tree = ast.parse(current)
+          existing = {node.name for node in current_tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))}
+          additions = []
+          for node in source_tree.body:
+              if isinstance(node, ast.FunctionDef) and node.name.startswith("test_") and node.name not in existing:
+                  additions.append("\\n\\n" + ast.get_source_segment(source, node))
+          if additions:
+              target.write_text(current.rstrip() + "".join(additions) + "\\n", encoding="utf-8")
+          print(f"Restored {len(additions)} missing PR #12 dashboard regression tests.")
+          PY
       - name: Assert integrated S-curve and EVM regression coverage
         run: |
           set -e
