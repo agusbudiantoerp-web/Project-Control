@@ -1,0 +1,68 @@
+name: Combined audit integration (test only)
+
+on:
+  push:
+    branches:
+      - integration-audit-2026-12-01
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  combined-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout integration branch
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Fetch isolated audit branches
+        run: |
+          git fetch origin \
+            audit-cashflow-opening-currency \
+            audit-period-key-validation \
+            audit-evaluation-record-mode \
+            audit-telegram-partial-delivery \
+            audit-operational-page-smoke-tests \
+            audit-cumulative-s-curve-snapshots \
+            audit-resource-period-crosswalk \
+            audit-drawing-boq-revision-reconcile \
+            audit-actual-cost-activity-link
+      - name: Integrate audit branches in isolated runner
+        run: |
+          set -e
+          for branch in \
+            audit-cashflow-opening-currency \
+            audit-period-key-validation \
+            audit-evaluation-record-mode \
+            audit-telegram-partial-delivery \
+            audit-operational-page-smoke-tests \
+            audit-cumulative-s-curve-snapshots \
+            audit-resource-period-crosswalk \
+            audit-drawing-boq-revision-reconcile \
+            audit-actual-cost-activity-link
+          do
+            echo "::group::Merge $branch"
+            git merge --no-edit --no-ff "FETCH_HEAD" 2>/dev/null || {
+              echo "Merge failed for $branch; checking out explicit branch ref and retrying."
+              git merge --abort || true
+              git merge --no-edit --no-ff "origin/$branch"
+            }
+            echo "::endgroup::"
+          done
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -r ai_project_control/requirements.txt
+      - name: Compile application
+        run: python -m compileall -q app.py ai_project_control pages
+      - name: Run complete repository tests
+        run: python -m pytest -q
+      - name: Run AI Project Control tests
+        run: python -m pytest -q ai_project_control/tests
