@@ -169,8 +169,8 @@ def build_integrated_project_dashboard(
         if not workspace["project_master"]:
             raise ValueError(f"Project '{project_id}' is not saved in Project Master.")
         project = workspace["project_master"][0]
-        progress_mode = str(project.get("progress_record_mode", "period_delta"))
-        actual_cost_mode = str(project.get("actual_cost_record_mode", "period_delta"))
+        progress_mode = str(project.get("progress_record_mode") or "period_delta").strip()
+        actual_cost_mode = str(project.get("actual_cost_record_mode") or "period_delta").strip()
 
         evm = calculate_evm(
             project,
