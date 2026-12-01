@@ -22,10 +22,13 @@ jobs:
         uses: actions/setup-python@v6
         with:
           python-version: "3.11"
-      - name: Configure temporary Git identity
+      - name: Configure temporary Git identity and test-only union merge driver
         run: |
           git config user.name "Project Control Integration Test"
           git config user.email "integration-test@users.noreply.github.com"
+          git config merge.union.name "Union merge for additive test cases"
+          git config merge.union.driver "git merge-file --union -p %O %A %B > %A"
+          printf 'tests/*.py merge=union\n' > .gitattributes
       - name: Fetch isolated audit branches
         run: |
           for branch in \
@@ -41,7 +44,7 @@ jobs:
           do
             git fetch origin "+refs/heads/$branch:refs/remotes/origin/$branch"
           done
-      - name: Integrate audit branches with normal three-way merges
+      - name: Integrate audit branches
         run: |
           set -e
           for branch in \
