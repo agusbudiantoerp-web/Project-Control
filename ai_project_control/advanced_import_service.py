@@ -38,6 +38,44 @@ def list_project_wbs_ids(store: ProjectStore, project_id: str) -> list[str]:
     })
 
 
+
+def save_reviewed_drawing_boq(
+    store: ProjectStore,
+    project_id: str,
+    rows: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Replace one reviewed drawing-page takeoff while preserving other BOQ records.
+
+    Re-running AI takeoff for the same PDF page must not leave stale rows from
+    the previous revision. The full project BOQ set is validated and replaced
+    atomically, with unrelated BOQ records retained.
+    """
+    target_project = str(project_id).strip()
+    if not target_project:
+        raise ValueError("project_id is required")
+    if not isinstance(rows, list) or not rows or any(not isinstance(row, dict) for row in rows):
+        raise ValueError("At least one reviewed BOQ row is required")
+    signatures = {str(row.get("drawing_sha256", "")).strip() for row in rows}
+    pages = {str(row.get("drawing_page", "")).strip() for row in rows}
+    if len(signatures) != 1 or "" in signatures or len(pages) != 1 or "" in pages:
+        raise ValueError("All BOQ rows must belong to the same identified drawing page")
+    signature = next(iter(signatures))
+    page = next(iter(pages))
+    for index, row in enumerate(rows, 1):
+        if str(row.get("project_id", "")).strip() != target_project:
+            raise ValueError(f"BOQ row {index} belongs to a different project")
+        if str(row.get("review_status", "")).strip().upper() != "VERIFIED":
+            raise ValueError(f"BOQ row {index} has not passed the required human review")
+    existing = store.load_dataset(target_project, "boq")
+    preserved = [
+        row for row in existing
+        if not (
+            str(row.get("drawing_sha256", "")).strip() == signature
+            and str(row.get("drawing_page", "")).strip() == page
+        )
+    ]
+    return store.save_dataset(target_project, "boq", preserved + [dict(row) for row in rows], mode="replace")
+
 def parse_xer_tables(raw: bytes) -> dict[str, list[dict[str, str]]]:
     """Parse the tab-delimited %T/%F/%R tables from a Primavera P6 XER file."""
     if not isinstance(raw, (bytes, bytearray)):
