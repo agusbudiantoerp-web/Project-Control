@@ -76,8 +76,17 @@ def save_reviewed_drawing_boq(
         )
     ]
     removed_count = len(existing) - len(preserved)
+    candidate_rows = preserved + [dict(row) for row in rows]
+    validation = store.validate_candidate_dataset(
+        target_project, "boq", candidate_rows, mode="replace"
+    )
+    if validation["status"] == "INVALID":
+        raise ValueError(
+            "Revised drawing BOQ failed full-workspace validation: "
+            + json.dumps(validation["issues"], ensure_ascii=False)
+        )
     result = store.save_dataset(
-        target_project, "boq", preserved + [dict(row) for row in rows], mode="replace"
+        target_project, "boq", candidate_rows, mode="replace"
     )
     # Report the number of incoming reviewed rows, not the full preserved dataset.
     result["saved_count"] = len(rows)
