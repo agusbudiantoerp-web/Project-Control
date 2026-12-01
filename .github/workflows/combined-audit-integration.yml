@@ -59,7 +59,19 @@ jobs:
             audit-actual-cost-activity-link
           do
             echo "::group::Merge $branch"
-            git merge --no-edit --no-ff "origin/$branch"
+            if ! git merge --no-edit --no-ff "origin/$branch"; then
+              if [ "$branch" = "audit-cumulative-s-curve-snapshots" ] && \
+                 [ "$(git diff --name-only --diff-filter=U)" = "ai_project_control/evm_engine.py" ]; then
+                echo "Resolve the overlapping EVM helper by retaining the already merged record-mode implementation; both branches contain the same cost-code identity rule."
+                git checkout --ours -- ai_project_control/evm_engine.py
+                git add ai_project_control/evm_engine.py
+                git commit -m "Resolve compatible EVM record-mode and S-curve integration"
+              else
+                echo "Unexpected merge conflict in $branch"
+                git status --short
+                exit 1
+              fi
+            fi
             echo "::endgroup::"
           done
       - name: Install dependencies
