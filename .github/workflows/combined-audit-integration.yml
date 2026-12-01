@@ -24,7 +24,7 @@ jobs:
           python-version: "3.11"
       - name: Fetch isolated audit branches
         run: |
-          git fetch origin \
+          for branch in \
             audit-cashflow-opening-currency \
             audit-period-key-validation \
             audit-evaluation-record-mode \
@@ -34,6 +34,9 @@ jobs:
             audit-resource-period-crosswalk \
             audit-drawing-boq-revision-reconcile \
             audit-actual-cost-activity-link
+          do
+            git fetch origin "+refs/heads/$branch:refs/remotes/origin/$branch"
+          done
       - name: Integrate audit branches in isolated runner
         run: |
           set -e
@@ -49,11 +52,7 @@ jobs:
             audit-actual-cost-activity-link
           do
             echo "::group::Merge $branch"
-            git merge --no-edit --no-ff "FETCH_HEAD" 2>/dev/null || {
-              echo "Merge failed for $branch; checking out explicit branch ref and retrying."
-              git merge --abort || true
-              git merge --no-edit --no-ff "origin/$branch"
-            }
+            git merge --no-edit --no-ff "origin/$branch"
             echo "::endgroup::"
           done
       - name: Install dependencies
