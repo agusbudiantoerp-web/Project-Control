@@ -838,7 +838,7 @@ def test_xer_replace_is_blocked_when_export_has_wbs_but_no_activity_rows(tmp_pat
         b"",
     ).replace(b"%T\tTASKPRED\n%F\tproj_id\ttask_id\tpred_task_id\n%R\tP6-1\tT2\tT1\n", b"")
 
-    with pytest.raises(ValueError, match="no activity rows"):
+    with pytest.raises(ValueError, match="does not contain TASK activity records"):
         import_xer_to_workspace(
             store, no_tasks,
             project_id="P1", project_name="Plant Upgrade",
