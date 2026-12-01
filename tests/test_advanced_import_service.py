@@ -754,3 +754,81 @@ def test_drawing_takeoff_normalizes_dimension_evidence_conservatively():
         "TestProvider",
     )
     assert missing_dimensions[0]["dimension_check"] == "REVIEW"
+
+
+def test_revised_drawing_page_replaces_stale_takeoff_rows_and_preserves_other_boq(tmp_path):
+    from ai_project_control.advanced_import_service import save_reviewed_drawing_boq
+
+    store = ProjectStore(tmp_path / "workspace.sqlite3")
+    store.save_dataset("P1", "project_master", [{
+        "project_id": "P1", "project_name": "Project", "currency": "IDR",
+    }])
+    store.save_dataset("P1", "boq", [
+        {"project_id": "P1", "boq_id": "DWG-A-P001-001", "quantity": 10,
+         "unit": "m3", "drawing_sha256": "a" * 64, "drawing_page": 1,
+         "review_status": "VERIFIED"},
+        {"project_id": "P1", "boq_id": "DWG-A-P001-002", "quantity": 20,
+         "unit": "m3", "drawing_sha256": "a" * 64, "drawing_page": 1,
+         "review_status": "VERIFIED"},
+        {"project_id": "P1", "boq_id": "DWG-A-P002-001", "quantity": 5,
+         "unit": "m3", "drawing_sha256": "a" * 64, "drawing_page": 2,
+         "review_status": "VERIFIED"},
+        {"project_id": "P1", "boq_id": "MANUAL-001", "quantity": 2,
+         "unit": "unit"},
+    ])
+
+    saved = save_reviewed_drawing_boq(store, "P1", [{
+        "project_id": "P1", "boq_id": "DWG-A-P001-001", "quantity": 12,
+        "unit": "m3", "drawing_sha256": "a" * 64, "drawing_page": 1,
+        "review_status": "VERIFIED",
+    }])
+
+    rows = {row["boq_id"]: row for row in store.load_dataset("P1", "boq")}
+    assert saved["saved_count"] == 4
+    assert rows["DWG-A-P001-001"]["quantity"] == 12
+    assert "DWG-A-P001-002" not in rows
+    assert "DWG-A-P002-001" in rows
+    assert "MANUAL-001" in rows
+    assert store.validate_workspace("P1")["status"] == "VALID"
+
+
+def test_unverified_drawing_revision_cannot_delete_existing_takeoff(tmp_path):
+    from ai_project_control.advanced_import_service import save_reviewed_drawing_boq
+
+    store = ProjectStore(tmp_path / "workspace.sqlite3")
+    store.save_dataset("P1", "project_master", [{
+        "project_id": "P1", "project_name": "Project", "currency": "IDR",
+    }])
+    existing = {
+        "project_id": "P1", "boq_id": "DWG-A-P001-001", "quantity": 10,
+        "unit": "m3", "drawing_sha256": "a" * 64, "drawing_page": 1,
+        "review_status": "VERIFIED",
+    }
+    store.save_dataset("P1", "boq", [existing])
+    with pytest.raises(ValueError, match="human review"):
+        save_reviewed_drawing_boq(store, "P1", [{
+            **existing, "quantity": 99, "review_status": "PENDING_REVIEW",
+        }])
+    assert store.load_dataset("P1", "boq") == [existing]
+
+
+def test_invalid_revised_drawing_page_keeps_previous_boq_rows(tmp_path):
+    from ai_project_control.advanced_import_service import save_reviewed_drawing_boq
+
+    store = ProjectStore(tmp_path / "workspace.sqlite3")
+    store.save_dataset("P1", "project_master", [{
+        "project_id": "P1", "project_name": "Project", "currency": "IDR",
+    }])
+    existing = {
+        "project_id": "P1", "boq_id": "DWG-A-P001-001", "quantity": 10,
+        "unit": "m3", "drawing_sha256": "a" * 64, "drawing_page": 1,
+        "review_status": "VERIFIED",
+    }
+    store.save_dataset("P1", "boq", [existing])
+    with pytest.raises(ValueError):
+        save_reviewed_drawing_boq(store, "P1", [{
+            "project_id": "P1", "boq_id": "NEW-001", "quantity": -1,
+            "unit": "m3", "drawing_sha256": "a" * 64, "drawing_page": 1,
+            "review_status": "VERIFIED",
+        }])
+    assert store.load_dataset("P1", "boq") == [existing]
