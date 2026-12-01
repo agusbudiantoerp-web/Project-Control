@@ -23,6 +23,23 @@ def _number(value: Any, field: str, row_id: str, *, required: bool = False) -> f
     return result
 
 
+
+def _safe_add(current: float, increment: float, field: str, row_id: str) -> float:
+    try:
+        total = math.fsum((current, increment))
+    except OverflowError:
+        raise ValueError(f"{row_id}: {field} aggregate exceeds the supported numeric range") from None
+    if not math.isfinite(total):
+        raise ValueError(f"{row_id}: {field} aggregate exceeds the supported numeric range")
+    return total
+
+
+def _safe_multiply(left: float, right: float, field: str, row_id: str) -> float:
+    result = left * right
+    if not math.isfinite(result):
+        raise ValueError(f"{row_id}: {field} calculation exceeds the supported numeric range")
+    return result
+
 def build_boq_schedule_resource_integration(
     boq_rows: list[dict[str, Any]],
     activities: list[dict[str, Any]],
@@ -76,7 +93,7 @@ def build_boq_schedule_resource_integration(
         rate = _number(row.get("unit_rate"), "unit_rate", item_id)
         amount = _number(row.get("amount"), "amount", item_id)
         if amount is None and rate is not None:
-            amount = quantity * rate
+            amount = _safe_multiply(quantity, rate, "BOQ amount", item_id)
         bucket = boq_by_activity.setdefault(activity_id, {
             "boq_item_count": 0, "boq_quantity": 0.0, "boq_amount": 0.0,
             "boq_amount_complete": True, "boq_units": set(), "quantity_by_unit": {}, "amount_by_currency": {}, "currencies": set(),
@@ -84,13 +101,13 @@ def build_boq_schedule_resource_integration(
         bucket["boq_item_count"] += 1
         unit = str(row.get("unit", row.get("uom", "UNSPECIFIED"))).strip() or "UNSPECIFIED"
         bucket["boq_units"].add(unit)
-        bucket["quantity_by_unit"][unit] = bucket["quantity_by_unit"].get(unit, 0.0) + quantity
+        bucket["quantity_by_unit"][unit] = _safe_add(bucket["quantity_by_unit"].get(unit, 0.0), quantity, "BOQ quantity", item_id)
         currency = str(row.get("currency", "")).strip().upper()
         if amount is None or not currency:
             bucket["boq_amount_complete"] = False
         else:
             bucket["currencies"].add(currency)
-            bucket["amount_by_currency"][currency] = bucket["amount_by_currency"].get(currency, 0.0) + amount
+            bucket["amount_by_currency"][currency] = _safe_add(bucket["amount_by_currency"].get(currency, 0.0), amount, "BOQ amount", item_id)
 
     resource_by_activity: dict[str, dict[str, Any]] = {}
     unlinked_resources = []
@@ -109,7 +126,7 @@ def build_boq_schedule_resource_integration(
         })
         bucket["resource_count"] += 1
         unit = str(row.get("unit", "UNSPECIFIED")).strip() or "UNSPECIFIED"
-        bucket["demand_by_unit"][unit] = bucket["demand_by_unit"].get(unit, 0.0) + demand
+        bucket["demand_by_unit"][unit] = _safe_add(bucket["demand_by_unit"].get(unit, 0.0), demand, "planned resource demand", resource_id)
         bucket["capacity_by_resource"].append(capacity)
         if capacity is None:
             bucket["capacity_complete"] = False
