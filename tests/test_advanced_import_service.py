@@ -846,3 +846,54 @@ def test_xer_replace_is_blocked_when_export_has_wbs_but_no_activity_rows(tmp_pat
         )
     assert store.load_dataset("P1", "activities") == old_activities
     assert store.validate_workspace("P1")["status"] == "VALID"
+
+
+@pytest.mark.parametrize(
+    ("dataset", "record"),
+    [
+        ("progress", {
+            "project_id": "P1", "activity_id": "A1", "period": "2026-01",
+            "planned_value": 100, "earned_value": 50, "physical_progress_pct": 50,
+        }),
+        ("boq", {
+            "project_id": "P1", "boq_id": "B-KEEP", "wbs_id": "W1",
+            "activity_id": "A1", "description": "Excavation", "unit": "m3",
+            "quantity": 10, "unit_rate": 100, "amount": 1000,
+        }),
+        ("resources", {
+            "project_id": "P1", "resource_id": "R-KEEP", "activity_id": "A1",
+            "period": "2026-01", "resource_type": "equipment", "unit": "hour",
+            "quantity": 8,
+        }),
+    ],
+)
+def test_xer_replace_is_blocked_when_it_would_orphan_other_activity_links(
+    tmp_path, dataset, record
+):
+    store = ProjectStore(tmp_path / f"{dataset}.sqlite3")
+    store.save_dataset("P1", "project_master", [{
+        "project_id": "P1", "project_name": "Plant Upgrade", "currency": "IDR",
+    }])
+    import_xer_to_workspace(
+        store, SINGLE_PROJECT_XER,
+        project_id="P1", project_name="Plant Upgrade",
+        currency="IDR", source_project_id="P6-1", mode="replace",
+    )
+    store.save_dataset("P1", dataset, [record])
+    before = store.load_dataset("P1", dataset)
+    without_a1 = SINGLE_PROJECT_XER.replace(
+        b"%R\\tP6-1\\tT1\\tA1\\tExcavate\\tW1\\t80\\t2026-01-01 08:00\\t2026-01-10 17:00\\n",
+        b"",
+    ).replace(b"%R\\tP6-1\\tT2\\tT1\\n", b"")
+
+    with pytest.raises(ValueError, match="Multi-dataset validation failed"):
+        import_xer_to_workspace(
+            store, without_a1,
+            project_id="P1", project_name="Plant Upgrade",
+            currency="IDR", source_project_id="P6-1", mode="replace",
+        )
+
+    assert store.load_dataset(dataset="project_master", project_id="P1")
+    assert store.load_dataset("P1", dataset) == before
+    assert {row["activity_id"] for row in store.load_dataset("P1", "activities")} == {"A1", "A2"}
+    assert store.validate_workspace("P1")["status"] == "VALID"
