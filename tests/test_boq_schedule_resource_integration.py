@@ -136,3 +136,17 @@ def test_rejects_overflowing_resource_demand_aggregation():
     ]
     with pytest.raises(ValueError, match="planned resource demand aggregate exceeds"):
         build_boq_schedule_resource_integration([], activities, resources)
+
+
+def test_does_not_combine_manpower_and_equipment_with_same_unit():
+    activities = [{"activity_id": "A", "duration_days": 1}]
+    resources = [
+        {"resource_id": "OP1", "activity_id": "A", "resource_type": "MANPOWER",
+         "planned_units": 8, "capacity_units": 10, "unit": "hour"},
+        {"resource_id": "EX1", "activity_id": "A", "resource_type": "EQUIPMENT",
+         "planned_units": 12, "capacity_units": 15, "unit": "hour"},
+    ]
+    result = build_boq_schedule_resource_integration([], activities, resources)
+    row = result["rows"][0]
+    assert row["planned_resource_units"] is None
+    assert row["planned_resource_units_by_unit"] == "EQUIPMENT/hour: 12; MANPOWER/hour: 8"
