@@ -70,11 +70,21 @@ def save_reviewed_drawing_boq(
     preserved = [
         row for row in existing
         if not (
-            str(row.get("drawing_sha256", "")).strip() == signature
+            str(row.get("source_format", "")).strip().upper().endswith("_DRAWING_TAKEOFF_DRAFT")
+            and str(row.get("drawing_sha256", "")).strip() == signature
             and str(row.get("drawing_page", "")).strip() == page
         )
     ]
-    return store.save_dataset(target_project, "boq", preserved + [dict(row) for row in rows], mode="replace")
+    removed_count = len(existing) - len(preserved)
+    result = store.save_dataset(
+        target_project, "boq", preserved + [dict(row) for row in rows], mode="replace"
+    )
+    # Report the number of incoming reviewed rows, not the full preserved dataset.
+    result["saved_count"] = len(rows)
+    result["preserved_count"] = len(preserved)
+    result["replaced_count"] = removed_count
+    result["workspace_boq_count"] = len(preserved) + len(rows)
+    return result
 
 def parse_xer_tables(raw: bytes) -> dict[str, list[dict[str, str]]]:
     """Parse the tab-delimited %T/%F/%R tables from a Primavera P6 XER file."""
