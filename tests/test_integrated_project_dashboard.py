@@ -172,3 +172,54 @@ def test_integrated_dashboard_cumulative_cost_s_curve_uses_cost_code_identity(tm
         {"period": "2026-01", "planned_value": 100, "earned_value": 80, "actual_cost": 300},
         {"period": "2026-02", "planned_value": 100, "earned_value": 80, "actual_cost": 350},
     ]
+
+
+def test_integrated_dashboard_s_curve_does_not_display_mixed_currency_values(tmp_path):
+    db = tmp_path / "mixed_currency_s_curve.sqlite3"
+    store = ProjectStore(db)
+    store.save_dataset("P-MIXED-CURRENCY", "project_master", [{
+        "project_id": "P-MIXED-CURRENCY", "project_name": "Mixed Currency",
+        "currency": "IDR", "BAC": 1000,
+    }])
+    store.save_dataset("P-MIXED-CURRENCY", "progress", [{
+        "project_id": "P-MIXED-CURRENCY", "activity_id": "A1", "period": "2026-01",
+        "planned_value": 100, "earned_value": 80, "currency": "USD",
+    }])
+    store.save_dataset("P-MIXED-CURRENCY", "actual_cost", [{
+        "project_id": "P-MIXED-CURRENCY", "cost_code": "C1", "period": "2026-01",
+        "actual_cost": 90, "currency": "USD",
+    }])
+    store.close()
+
+    result = build_integrated_project_dashboard(db, "P-MIXED-CURRENCY", as_of_period="2026-01")
+    assert result["evm"]["PV"] is None
+    assert result["evm"]["EV"] is None
+    assert result["evm"]["AC"] is None
+    assert result["s_curve"] == [
+        {"period": "2026-01", "planned_value": None, "earned_value": None, "actual_cost": None},
+    ]
+
+
+def test_integrated_dashboard_defaults_blank_evm_record_modes_to_period_delta(tmp_path):
+    db = tmp_path / "blank_record_modes.sqlite3"
+    store = ProjectStore(db)
+    store.save_dataset("P-BLANK-MODE", "project_master", [{
+        "project_id": "P-BLANK-MODE", "project_name": "Blank Mode",
+        "currency": "IDR", "BAC": 1000,
+        "progress_record_mode": None,
+        "actual_cost_record_mode": "",
+    }])
+    store.save_dataset("P-BLANK-MODE", "progress", [{
+        "project_id": "P-BLANK-MODE", "activity_id": "A1", "period": "2026-01",
+        "planned_value": 100, "earned_value": 80,
+    }])
+    store.save_dataset("P-BLANK-MODE", "actual_cost", [{
+        "project_id": "P-BLANK-MODE", "cost_code": "C1", "period": "2026-01",
+        "actual_cost": 90,
+    }])
+    store.close()
+
+    result = build_integrated_project_dashboard(db, "P-BLANK-MODE", as_of_period="2026-01")
+    assert result["evm"]["PV"] == 100
+    assert result["evm"]["EV"] == 80
+    assert result["evm"]["AC"] == 90
