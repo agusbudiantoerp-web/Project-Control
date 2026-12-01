@@ -819,3 +819,31 @@ def test_xer_upsert_reports_legacy_activities_not_present_in_latest_export(tmp_p
     assert result["reconciliation"]["retained_activity_ids"] == ["A2"]
     assert {row["activity_id"] for row in store.load_dataset("P1", "activities")} == {"A1", "A2"}
     assert store.validate_workspace("P1")["status"] == "VALID"
+
+
+def test_xer_replace_is_blocked_when_export_has_wbs_but_no_activity_rows(tmp_path):
+    store = ProjectStore(tmp_path / "workspace.sqlite3")
+    store.save_dataset("P1", "project_master", [{
+        "project_id": "P1", "project_name": "Plant Upgrade", "currency": "IDR",
+    }])
+    import_xer_to_workspace(
+        store, SINGLE_PROJECT_XER,
+        project_id="P1", project_name="Plant Upgrade",
+        currency="IDR", source_project_id="P6-1", mode="replace",
+    )
+    old_activities = store.load_dataset("P1", "activities")
+    no_tasks = SINGLE_PROJECT_XER.replace(
+        b"%T\\tTASK\\n%F\\tproj_id\\ttask_id\\ttask_code\\ttask_name\\twbs_id\\ttarget_drtn_hr_cnt\\ttarget_start_date\\ttarget_end_date\\n"
+        b"%R\\tP6-1\\tT1\\tA1\\tExcavate\\tW1\\t80\\t2026-01-01 08:00\\t2026-01-10 17:00\\n"
+        b"%R\\tP6-1\\tT2\\tA2\\tPour Concrete\\tW1\\t40\\t2026-01-11 08:00\\t2026-01-15 17:00\\n",
+        b"",
+    ).replace(b"%T\\tTASKPRED\\n%F\\tproj_id\\ttask_id\\tpred_task_id\\n%R\\tP6-1\\tT2\\tT1\\n", b"")
+
+    with pytest.raises(ValueError, match="no activity rows"):
+        import_xer_to_workspace(
+            store, no_tasks,
+            project_id="P1", project_name="Plant Upgrade",
+            currency="IDR", source_project_id="P6-1", mode="replace",
+        )
+    assert store.load_dataset("P1", "activities") == old_activities
+    assert store.validate_workspace("P1")["status"] == "VALID"
