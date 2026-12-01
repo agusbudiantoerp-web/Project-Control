@@ -403,6 +403,11 @@ def import_xer_to_workspace(
             "Replace was blocked because the selected XER contains no WBS rows; "
             "the existing WBS dataset was left unchanged."
         )
+    if mode == "replace" and existing_activities and not prepared["activities"]:
+        raise ValueError(
+            "Replace was blocked because the selected XER contains no activity rows; "
+            "the existing activity dataset was left unchanged."
+        )
     existing = store.load_dataset(project_id, "project_master")
     master = dict(existing[0]) if existing else {}
     existing_currency = str(master.get("currency", "")).strip().upper()
