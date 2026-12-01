@@ -784,12 +784,38 @@ def test_revised_drawing_page_replaces_stale_takeoff_rows_and_preserves_other_bo
     }])
 
     rows = {row["boq_id"]: row for row in store.load_dataset("P1", "boq")}
-    assert saved["saved_count"] == 4
+    assert saved["saved_count"] == 1
+    assert saved["preserved_count"] == 2
+    assert saved["replaced_count"] == 2
+    assert saved["workspace_boq_count"] == 3
     assert rows["DWG-A-P001-001"]["quantity"] == 12
     assert "DWG-A-P001-002" not in rows
     assert "DWG-A-P002-001" in rows
     assert "MANUAL-001" in rows
     assert store.validate_workspace("P1")["status"] == "VALID"
+
+
+def test_revision_reconciliation_preserves_manual_boq_even_with_matching_drawing_metadata(tmp_path):
+    from ai_project_control.advanced_import_service import save_reviewed_drawing_boq
+
+    store = ProjectStore(tmp_path / "workspace.sqlite3")
+    store.save_dataset("P1", "project_master", [{
+        "project_id": "P1", "project_name": "Project", "currency": "IDR",
+    }])
+    manual = {
+        "project_id": "P1", "boq_id": "MANUAL-SAME-PAGE", "quantity": 7,
+        "unit": "m3", "source_format": "MANUAL_IMPORT",
+        "drawing_sha256": "a" * 64, "drawing_page": 1,
+    }
+    store.save_dataset("P1", "boq", [manual])
+    save_reviewed_drawing_boq(store, "P1", [{
+        "project_id": "P1", "boq_id": "DWG-A-P001-001", "quantity": 12,
+        "unit": "m3", "source_format": "GROQ_DRAWING_TAKEOFF_DRAFT",
+        "drawing_sha256": "a" * 64, "drawing_page": 1, "review_status": "VERIFIED",
+    }])
+    saved_rows = {row["boq_id"]: row for row in store.load_dataset("P1", "boq")}
+    assert saved_rows["MANUAL-SAME-PAGE"] == manual
+    assert saved_rows["DWG-A-P001-001"]["quantity"] == 12
 
 
 def test_unverified_drawing_revision_cannot_delete_existing_takeoff(tmp_path):
