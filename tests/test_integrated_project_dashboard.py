@@ -75,3 +75,36 @@ def test_integrated_dashboard_rejects_unknown_project(tmp_path):
         assert "not saved" in str(exc)
     else:
         assert result is None
+
+
+def test_integrated_dashboard_keeps_resource_history_separate_by_period(tmp_path):
+    db = tmp_path / "resource_history.sqlite3"
+    store = ProjectStore(db)
+    store.save_dataset("P-RESOURCE-HISTORY", "project_master", [{
+        "project_id": "P-RESOURCE-HISTORY", "project_name": "Resource History",
+        "currency": "IDR", "BAC": 1000,
+    }])
+    store.save_dataset("P-RESOURCE-HISTORY", "activities", [{
+        "project_id": "P-RESOURCE-HISTORY", "activity_id": "A1", "duration_days": 5,
+    }])
+    store.save_dataset("P-RESOURCE-HISTORY", "resources", [
+        {"project_id": "P-RESOURCE-HISTORY", "resource_id": "EX1", "activity_id": "A1",
+         "resource_type": "EQUIPMENT", "planned_units": 10, "capacity_units": 12,
+         "unit": "hour", "period": "2026-01"},
+        {"project_id": "P-RESOURCE-HISTORY", "resource_id": "EX1", "activity_id": "A1",
+         "resource_type": "EQUIPMENT", "planned_units": 15, "capacity_units": 12,
+         "unit": "hour", "period": "2026-02"},
+    ])
+    store.close()
+
+    result = build_integrated_project_dashboard(db, "P-RESOURCE-HISTORY")
+    row = result["boq_schedule_resource"]["rows"][0]
+    assert result["boq_schedule_resource"]["status"] == "ASSESSED"
+    assert row["resource_count"] == 1
+    assert row["resource_record_count"] == 2
+    assert row["resource_periods"] == "2026-01, 2026-02"
+    assert row["planned_resource_units"] is None
+    assert row["planned_resource_units_by_unit"] == (
+        "2026-01 | EQUIPMENT/hour: 10; 2026-02 | EQUIPMENT/hour: 15"
+    )
+    assert result["resource_loading"]["status"] == "ASSESSED"

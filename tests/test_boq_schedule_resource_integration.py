@@ -101,3 +101,102 @@ def test_rejects_non_dictionary_rows():
     boq.append("not-a-row")
     with pytest.raises(TypeError, match="dictionary"):
         build_boq_schedule_resource_integration(boq, activities, resources)
+
+
+@pytest.mark.parametrize(
+    "boq, expected",
+    [
+        ([{"boq_id": "B1", "activity_id": "A", "quantity": 1e308,
+           "unit": "m3", "unit_rate": 10, "currency": "IDR"}],
+         "BOQ amount calculation exceeds"),
+        ([{"boq_id": "B1", "activity_id": "A", "quantity": 1e308,
+           "unit": "m3"}, {"boq_id": "B2", "activity_id": "A",
+           "quantity": 1e308, "unit": "m3"}],
+         "BOQ quantity aggregate exceeds"),
+        ([{"boq_id": "B1", "activity_id": "A", "quantity": 1e308,
+           "unit": "m3", "amount": 1e308, "currency": "IDR"},
+          {"boq_id": "B2", "activity_id": "A", "quantity": 1,
+           "unit": "m3", "amount": 1e308, "currency": "IDR"}],
+         "BOQ amount aggregate exceeds"),
+    ],
+)
+def test_rejects_nonfinite_boq_derived_or_aggregated_values(boq, expected):
+    activities = [{"activity_id": "A", "duration_days": 1}]
+    with pytest.raises(ValueError, match=expected):
+        build_boq_schedule_resource_integration(boq, activities, [])
+
+
+def test_rejects_overflowing_resource_demand_aggregation():
+    activities = [{"activity_id": "A", "duration_days": 1}]
+    resources = [
+        {"resource_id": "R1", "activity_id": "A", "planned_units": 1e308,
+         "capacity_units": 1e308, "unit": "hour"},
+        {"resource_id": "R2", "activity_id": "A", "planned_units": 1e308,
+         "capacity_units": 1e308, "unit": "hour"},
+    ]
+    with pytest.raises(ValueError, match="planned resource demand aggregate exceeds"):
+        build_boq_schedule_resource_integration([], activities, resources)
+
+
+def test_does_not_combine_manpower_and_equipment_with_same_unit():
+    activities = [{"activity_id": "A", "duration_days": 1}]
+    resources = [
+        {"resource_id": "OP1", "activity_id": "A", "resource_type": "MANPOWER",
+         "planned_units": 8, "capacity_units": 10, "unit": "hour"},
+        {"resource_id": "EX1", "activity_id": "A", "resource_type": "EQUIPMENT",
+         "planned_units": 12, "capacity_units": 15, "unit": "hour"},
+    ]
+    result = build_boq_schedule_resource_integration([], activities, resources)
+    row = result["rows"][0]
+    assert row["planned_resource_units"] is None
+    assert row["planned_resource_units_by_unit"] == "EQUIPMENT/hour: 12; MANPOWER/hour: 8"
+
+
+def test_resource_records_for_same_id_are_kept_separate_by_period():
+    activities = [{"activity_id": "A", "duration_days": 5}]
+    resources = [
+        {"resource_id": "EX1", "activity_id": "A", "resource_type": "EQUIPMENT",
+         "planned_units": 10, "capacity_units": 12, "unit": "hour", "period": "2026-01"},
+        {"resource_id": "EX1", "activity_id": "A", "resource_type": "EQUIPMENT",
+         "planned_units": 15, "capacity_units": 12, "unit": "hour", "period": "2026-02"},
+    ]
+    result = build_boq_schedule_resource_integration([], activities, resources)
+    row = result["rows"][0]
+    assert row["resource_count"] == 1
+    assert row["resource_record_count"] == 2
+    assert row["resource_periods"] == "2026-01, 2026-02"
+    assert row["planned_resource_units"] is None
+    assert row["planned_resource_units_by_unit"] == (
+        "2026-01 | EQUIPMENT/hour: 10; 2026-02 | EQUIPMENT/hour: 15"
+    )
+
+
+def test_resource_records_same_id_same_period_are_rejected():
+    activities = [{"activity_id": "A", "duration_days": 1}]
+    resources = [
+        {"resource_id": "EX1", "activity_id": "A", "planned_units": 10,
+         "unit": "hour", "period": "2026-01"},
+        {"resource_id": "EX1", "activity_id": "A", "planned_units": 12,
+         "unit": "hour", "period": "2026-01"},
+    ]
+    with pytest.raises(ValueError, match="Duplicate resource ID"):
+        build_boq_schedule_resource_integration([], activities, resources)
+
+
+def test_resource_demand_is_not_combined_across_periods_or_resource_types():
+    activities = [{"activity_id": "A", "duration_days": 1}]
+    resources = [
+        {"resource_id": "OP1", "activity_id": "A", "resource_type": "MANPOWER",
+         "planned_units": 8, "unit": "hour", "period": "2026-01"},
+        {"resource_id": "EX1", "activity_id": "A", "resource_type": "EQUIPMENT",
+         "planned_units": 12, "unit": "hour", "period": "2026-01"},
+        {"resource_id": "OP1", "activity_id": "A", "resource_type": "MANPOWER",
+         "planned_units": 9, "unit": "hour", "period": "2026-02"},
+    ]
+    result = build_boq_schedule_resource_integration([], activities, resources)
+    row = result["rows"][0]
+    assert row["planned_resource_units"] is None
+    assert row["planned_resource_units_by_unit"] == (
+        "2026-01 | EQUIPMENT/hour: 12; 2026-01 | MANPOWER/hour: 8; "
+        "2026-02 | MANPOWER/hour: 9"
+    )
