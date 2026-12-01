@@ -66,13 +66,19 @@ def _period_series(
     as_of_period: str | None,
     *,
     series_kind: str,
+    expected_currency: str | None = None,
 ) -> list[dict[str, Any]]:
     """Build a period-aligned S-curve without mixing delta and snapshot semantics."""
     grouped: dict[str, dict[str, list[float | None]]] = {}
+    currency_mismatch_periods: set[str] = set()
+    normalized_currency = str(expected_currency or "").strip().upper()
     for row in rows:
         period = str(row.get("period", "")).strip()
         if not period or (as_of_period and period > as_of_period):
             continue
+        row_currency = str(row.get("currency", "")).strip().upper()
+        if normalized_currency and row_currency and row_currency != normalized_currency:
+            currency_mismatch_periods.add(period)
         bucket = grouped.setdefault(period, {field: [] for field in fields})
         for field in fields:
             bucket[field].append(_finite(row.get(field)))
@@ -81,7 +87,7 @@ def _period_series(
     for period, bucket in grouped.items():
         totals[period] = {}
         for field, values in bucket.items():
-            if not values or any(value is None or value < 0 for value in values):
+            if period in currency_mismatch_periods or not values or any(value is None or value < 0 for value in values):
                 totals[period][field] = None
             else:
                 try:
@@ -118,12 +124,17 @@ def _period_series(
     for period in sorted(totals):
         selected = _select_s_curve_snapshot_rows(rows, series_kind, period)
         row_values: dict[str, list[float | None]] = {field: [] for field in fields}
+        selected_currency_mismatch = bool(normalized_currency) and any(
+            str(row.get("currency", "")).strip()
+            and str(row.get("currency", "")).strip().upper() != normalized_currency
+            for row in selected
+        )
         for row in selected:
             for field in fields:
                 row_values[field].append(_finite(row.get(field)))
         point: dict[str, Any] = {"period": period}
         for field, values in row_values.items():
-            if not values or any(value is None or value < 0 for value in values):
+            if selected_currency_mismatch or not values or any(value is None or value < 0 for value in values):
                 point[field] = None
             else:
                 try:
@@ -213,11 +224,11 @@ def build_integrated_project_dashboard(
 
         s_curve = _period_series(
             workspace["progress"], ("planned_value", "earned_value"),
-            progress_mode, as_of_period, series_kind="progress",
+            progress_mode, as_of_period, series_kind="progress", expected_currency=currency,
         )
         cost_curve = _period_series(
             workspace["actual_cost"], ("actual_cost",),
-            actual_cost_mode, as_of_period, series_kind="actual_cost",
+            actual_cost_mode, as_of_period, series_kind="actual_cost", expected_currency=currency,
         )
         progress_by_period = {row["period"]: row for row in s_curve}
         cost_by_period = {row["period"]: row["actual_cost"] for row in cost_curve}
