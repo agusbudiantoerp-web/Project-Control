@@ -8,7 +8,7 @@ from typing import Any
 
 from .boq_schedule_resource_integration import build_boq_schedule_resource_integration
 from .cost_forecast import build_cost_forecast
-from .evm_engine import _select_record_window, calculate_evm
+from .evm_engine import calculate_evm
 from .project_store import ProjectStore
 from .resource_loading_summary import build_resource_loading_summary
 from .risk_cost_simulation import build_risk_cost_simulation
@@ -26,11 +26,46 @@ def _finite(value: Any) -> float | None:
     return number if math.isfinite(number) else None
 
 
+def _select_s_curve_snapshot_rows(
+    rows: list[dict[str, Any]], series_kind: str, period: str
+) -> list[dict[str, Any]]:
+    """Select the latest snapshot independently for each chart series identity."""
+    def identity(row: dict[str, Any]) -> tuple[tuple[str, str], ...]:
+        if series_kind == "actual_cost":
+            # Cost-code is the financial series key even when activity/BOQ
+            # links are shared by several cost codes.
+            for field in ("cost_code", "record_id", "transaction_id", "id"):
+                if row.get(field) not in (None, ""):
+                    return ((field, str(row[field]).strip()),)
+        for fields in (("activity_id", "boq_id"), ("task_id", "rsrc_id")):
+            if all(row.get(field) not in (None, "") for field in fields):
+                return tuple((field, str(row[field]).strip()) for field in fields)
+        for field in ("record_id", "transaction_id", "id", "activity_id",
+                      "cost_code", "resource_id", "task_id"):
+            if row.get(field) not in (None, ""):
+                return ((field, str(row[field]).strip()),)
+        return (("__unidentified__", "__all__"),)
+
+    eligible = [row for row in rows if str(row.get("period", "")).strip() <= period]
+    latest: dict[tuple[tuple[str, str], ...], str] = {}
+    for row in eligible:
+        row_period = str(row.get("period", "")).strip()
+        key = identity(row)
+        if key not in latest or row_period > latest[key]:
+            latest[key] = row_period
+    return [
+        row for row in eligible
+        if str(row.get("period", "")).strip() == latest[identity(row)]
+    ]
+
+
 def _period_series(
     rows: list[dict[str, Any]],
     fields: tuple[str, ...],
     record_mode: str,
     as_of_period: str | None,
+    *,
+    series_kind: str,
 ) -> list[dict[str, Any]]:
     """Build a period-aligned S-curve without mixing delta and snapshot semantics."""
     grouped: dict[str, dict[str, list[float | None]]] = {}
@@ -81,11 +116,7 @@ def _period_series(
     # entities that did not submit a new row in the current period.
     result: list[dict[str, Any]] = []
     for period in sorted(totals):
-        selected = _select_record_window(
-            [row for row in rows if str(row.get("period", "")).strip() <= period],
-            record_mode,
-            "s_curve",
-        )
+        selected = _select_s_curve_snapshot_rows(rows, series_kind, period)
         row_values: dict[str, list[float | None]] = {field: [] for field in fields}
         for row in selected:
             for field in fields:
@@ -182,11 +213,11 @@ def build_integrated_project_dashboard(
 
         s_curve = _period_series(
             workspace["progress"], ("planned_value", "earned_value"),
-            progress_mode, as_of_period,
+            progress_mode, as_of_period, series_kind="progress",
         )
         cost_curve = _period_series(
             workspace["actual_cost"], ("actual_cost",),
-            actual_cost_mode, as_of_period,
+            actual_cost_mode, as_of_period, series_kind="actual_cost",
         )
         progress_by_period = {row["period"]: row for row in s_curve}
         cost_by_period = {row["period"]: row["actual_cost"] for row in cost_curve}
