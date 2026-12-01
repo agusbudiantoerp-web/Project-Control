@@ -1,0 +1,31 @@
+name: Drawing BOQ revision reconciliation audit
+
+on:
+  push:
+    branches:
+      - audit-drawing-boq-revision-reconcile
+
+permissions:
+  contents: read
+
+jobs:
+  drawing-boq-revision-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout audit branch
+        uses: actions/checkout@v5
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -r ai_project_control/requirements.txt
+      - name: Compile application
+        run: python -m compileall -q app.py pages ai_project_control
+      - name: Run drawing BOQ revision regression tests
+        run: python -m pytest -q tests/test_advanced_import_service.py
+      - name: Run complete repository test suite
+        run: python -m pytest -q
