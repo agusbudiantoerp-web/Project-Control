@@ -8,6 +8,7 @@ on:
     branches:
       - ai-project-control-integration
       - main
+      - ai-project-control-release-candidate
   workflow_dispatch:
 
 permissions:
