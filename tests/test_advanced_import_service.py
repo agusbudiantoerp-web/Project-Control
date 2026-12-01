@@ -790,3 +790,32 @@ def test_xer_replace_is_blocked_when_it_would_orphan_actual_cost_activity(tmp_pa
     assert store.load_dataset("P1", "activities") == old_activities
     assert store.load_dataset("P1", "actual_cost")[0]["activity_id"] == "A1"
     assert store.validate_workspace("P1")["status"] == "VALID"
+
+
+def test_xer_upsert_reports_legacy_activities_not_present_in_latest_export(tmp_path):
+    store = ProjectStore(tmp_path / "workspace.sqlite3")
+    store.save_dataset("P1", "project_master", [{
+        "project_id": "P1", "project_name": "Plant Upgrade", "currency": "IDR",
+    }])
+    import_xer_to_workspace(
+        store, SINGLE_PROJECT_XER,
+        project_id="P1", project_name="Plant Upgrade",
+        currency="IDR", source_project_id="P6-1", mode="replace",
+    )
+    revised_export = SINGLE_PROJECT_XER.replace(
+        b"%R\\tP6-1\\tT2\\tA2\\tPour Concrete\\tW1\\t40\\t2026-01-11 08:00\\t2026-01-15 17:00",
+        b"",
+    ).replace(b"%R\\tP6-1\\tT2\\tT1\\n", b"")
+
+    result = import_xer_to_workspace(
+        store, revised_export,
+        project_id="P1", project_name="Plant Upgrade",
+        currency="IDR", source_project_id="P6-1", mode="upsert",
+    )
+
+    assert result["reconciliation"]["mode"] == "upsert"
+    assert result["reconciliation"]["retained_wbs_count"] == 0
+    assert result["reconciliation"]["retained_activity_count"] == 1
+    assert result["reconciliation"]["retained_activity_ids"] == ["A2"]
+    assert {row["activity_id"] for row in store.load_dataset("P1", "activities")} == {"A1", "A2"}
+    assert store.validate_workspace("P1")["status"] == "VALID"
