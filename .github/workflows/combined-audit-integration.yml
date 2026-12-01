@@ -93,9 +93,9 @@ jobs:
           additions = []
           for node in source_tree.body:
               if isinstance(node, ast.FunctionDef) and node.name.startswith("test_") and node.name not in existing:
-                  additions.append("\\n\\n" + ast.get_source_segment(source, node))
+                  additions.append(chr(10) * 2 + ast.get_source_segment(source, node))
           if additions:
-              target.write_text(current.rstrip() + "".join(additions) + "\\n", encoding="utf-8")
+              target.write_text(current.rstrip() + "".join(additions) + chr(10), encoding="utf-8")
           print(f"Restored {len(additions)} missing PR #12 dashboard regression tests.")
           PY
       - name: Assert integrated S-curve and EVM regression coverage
