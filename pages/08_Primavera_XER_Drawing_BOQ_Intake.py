@@ -18,6 +18,7 @@ from ai_project_control.advanced_import_service import (
     list_xer_source_projects,
     list_project_wbs_ids,
     prepare_xer_workspace_import,
+    save_reviewed_drawing_boq,
 )
 from ai_project_control.project_store import ProjectStore
 from ai_project_control.telegram_document_intake import fetch_latest_telegram_pdf
@@ -419,7 +420,7 @@ with st.expander("B. Drawing PDF → AI takeoff (Gemini / Groq) → reviewed BOQ
                                 for error in errors:
                                     st.error(error)
                             elif boq_rows:
-                                saved = store.save_dataset(target_project, "boq", boq_rows, mode="upsert")
+                                saved = save_reviewed_drawing_boq(store, target_project, boq_rows)
                                 st.session_state[verified_nonce_key] = verified_nonce + 1
                                 st.success(f"Saved {saved['saved_count']} reviewed BOQ draft rows for {target_project}.")
                 except ImportError:
