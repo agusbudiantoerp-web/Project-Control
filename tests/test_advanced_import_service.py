@@ -841,6 +841,33 @@ def test_unverified_drawing_revision_cannot_delete_existing_takeoff(tmp_path):
     assert store.load_dataset("P1", "boq") == [existing]
 
 
+def test_cross_dataset_invalid_drawing_revision_keeps_previous_boq_rows(tmp_path):
+    from ai_project_control.advanced_import_service import save_reviewed_drawing_boq
+
+    store = ProjectStore(tmp_path / "workspace.sqlite3")
+    store.save_dataset("P1", "project_master", [{
+        "project_id": "P1", "project_name": "Project", "currency": "IDR",
+    }])
+    store.save_dataset("P1", "activities", [{
+        "project_id": "P1", "activity_id": "ACT-1", "activity_name": "Excavate",
+    }])
+    existing = {
+        "project_id": "P1", "boq_id": "OLD-001", "quantity": 10,
+        "unit": "m3", "source_format": "GROQ_DRAWING_TAKEOFF_DRAFT",
+        "drawing_sha256": "a" * 64, "drawing_page": 1,
+        "review_status": "VERIFIED",
+    }
+    store.save_dataset("P1", "boq", [existing])
+    with pytest.raises(ValueError, match="full-workspace validation"):
+        save_reviewed_drawing_boq(store, "P1", [{
+            "project_id": "P1", "boq_id": "NEW-001", "quantity": 5,
+            "unit": "m3", "source_format": "GROQ_DRAWING_TAKEOFF_DRAFT",
+            "drawing_sha256": "a" * 64, "drawing_page": 1,
+            "activity_id": "ACT-DOES-NOT-EXIST", "review_status": "VERIFIED",
+        }])
+    assert store.load_dataset("P1", "boq") == [existing]
+
+
 def test_invalid_revised_drawing_page_keeps_previous_boq_rows(tmp_path):
     from ai_project_control.advanced_import_service import save_reviewed_drawing_boq
 
