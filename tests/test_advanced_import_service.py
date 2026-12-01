@@ -882,9 +882,9 @@ def test_xer_replace_is_blocked_when_it_would_orphan_other_activity_links(
     store.save_dataset("P1", dataset, [record])
     before = store.load_dataset("P1", dataset)
     without_a1 = SINGLE_PROJECT_XER.replace(
-        b"%R\\tP6-1\\tT1\\tA1\\tExcavate\\tW1\\t80\\t2026-01-01 08:00\\t2026-01-10 17:00\\n",
+        b"%R\tP6-1\tT1\tA1\tExcavate\tW1\t80\t2026-01-01 08:00\t2026-01-10 17:00\n",
         b"",
-    ).replace(b"%R\\tP6-1\\tT2\\tT1\\n", b"")
+    ).replace(b"%R\tP6-1\tT2\tT1\n", b"")
 
     with pytest.raises(ValueError, match="Multi-dataset validation failed"):
         import_xer_to_workspace(
