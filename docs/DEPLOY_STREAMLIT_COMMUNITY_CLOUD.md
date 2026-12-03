@@ -1,6 +1,6 @@
 # Deploy AI Project Control ke Streamlit Community Cloud (gratis)
 
-Dokumen ini menggunakan Streamlit Community Cloud, bukan Render. Tidak diperlukan kartu pembayaran untuk deployment Community Cloud pada paket gratis yang tersedia.
+Dokumen ini menggunakan Streamlit Community Cloud, bukan Render. Konfigurasi Docker/Render yang sebelumnya disiapkan sudah dikeluarkan dari branch deployment ini. Tidak ada service Render yang dibuat atau disetujui. Tidak diperlukan kartu pembayaran untuk deployment Community Cloud pada paket gratis yang tersedia.
 
 ## 1. Deploy dari GitHub
 
@@ -9,8 +9,9 @@ Dokumen ini menggunakan Streamlit Community Cloud, bukan Render. Tidak diperluka
 3. Repository: `agusbudiantoerp-web/Project-Control`.
 4. Branch: `ai-project-control-integration`.
 5. Main file path: `app.py`.
-6. Pilih **Deploy** dan tunggu proses instalasi dependensi serta startup selesai.
-7. Setelah sukses, salin URL `*.streamlit.app` yang diberikan Streamlit. URL tersebut yang nantinya dipasang sebagai tombol Launch pada website portfolio.
+6. Buka **Advanced settings** sebelum deploy dan pilih **Python 3.11** agar sesuai dengan lingkungan aplikasi dan library Primavera yang digunakan.
+7. Pilih **Deploy** dan tunggu proses instalasi dependensi serta startup selesai.
+8. Setelah sukses, salin URL `*.streamlit.app` yang diberikan Streamlit. URL tersebut yang nantinya dipasang sebagai tombol Launch pada website portfolio.
 
 ## 2. Secrets dan akses aplikasi
 
