@@ -1,7 +1,7 @@
-"""Import Primavera P6 XER schedules and review Gemini drawing takeoff drafts."""
-from ai_project_control.access_control import require_access
 from __future__ import annotations
 
+"""Import Primavera P6 XER schedules and review Gemini drawing takeoff drafts."""
+from ai_project_control.access_control import require_access
 import hashlib
 import math
 import os
