@@ -1,53 +1,85 @@
-# Deploy AI Project Control ke Streamlit Community Cloud (gratis)
+# Deploy aplikasi Project Control ke Streamlit Community Cloud
 
-Dokumen ini menggunakan Streamlit Community Cloud, bukan Render. Konfigurasi Docker/Render yang sebelumnya disiapkan sudah dikeluarkan dari branch deployment ini. Tidak ada service Render yang dibuat atau disetujui. Tidak diperlukan kartu pembayaran untuk deployment Community Cloud pada paket gratis yang tersedia.
+Branch deployment: `ai-project-control-integration`  
+Repository: `agusbudiantoerp-web/Project-Control`
 
-## 1. Deploy dari GitHub
+Repository ini menyiapkan lima aplikasi Streamlit independen. Setiap aplikasi dibuat sebagai deployment tersendiri, dengan URL, entrypoint, dan dependency file masing-masing. Tidak perlu membuat repository GitHub baru.
 
-1. Buka https://share.streamlit.io/ dan masuk menggunakan akun GitHub yang memiliki akses ke repository.
+## 1. Daftar aplikasi dan Main file path
+
+| No. | Nama aplikasi | Main file path | Dependency |
+|---:|---|---|---|
+| 1 | AI Project Control — Primary | `app.py` | `requirements.txt` di root |
+| 2 | AI Project Control — Legacy V1 | `ai_project_control/app.py` | `ai_project_control/requirements.txt` |
+| 3 | EVM Performance Dashboard | `EVM_Project-main/streamlit_app.py` | `EVM_Project-main/requirements.txt` |
+| 4 | Project Controls Dashboard | `project-controls-dashboard-main/streamlit_app.py` | `project-controls-dashboard-main/requirements.txt` |
+| 5 | PM Controls Workbench | `pmcontrols-main/streamlit_app.py` | `pmcontrols-main/requirements.txt` |
+
+**Penting:** setiap deployment harus memakai Main file path yang berbeda sesuai tabel. Jika semuanya memakai `app.py`, semua URL akan membuka aplikasi utama yang sama.
+
+## 2. Membuat lima deployment
+
+Untuk setiap aplikasi, ulangi proses berikut:
+
+1. Buka https://share.streamlit.io/ dan login dengan akun GitHub yang memiliki akses ke repository.
 2. Pilih **Create app**.
-3. Repository: `agusbudiantoerp-web/Project-Control`.
-4. Branch: `ai-project-control-integration`.
-5. Main file path: `app.py`.
-6. Buka **Advanced settings** sebelum deploy dan pilih **Python 3.11** agar sesuai dengan lingkungan aplikasi dan library Primavera yang digunakan.
-7. Pilih **Deploy** dan tunggu proses instalasi dependensi serta startup selesai.
-8. Setelah sukses, salin URL `*.streamlit.app` yang diberikan Streamlit. URL tersebut yang nantinya dipasang sebagai tombol Launch pada website portfolio.
+3. Pilih **Deploy a public app from GitHub** (nama menu dapat berubah).
+4. Repository: `agusbudiantoerp-web/Project-Control`.
+5. Branch: `ai-project-control-integration`.
+6. Masukkan satu `Main file path` dari tabel di atas.
+7. Buka **Advanced settings** dan pilih Python **3.11**.
+8. Pilih **Deploy**.
+9. Setelah aplikasi aktif, simpan URL `*.streamlit.app` yang diberikan.
+10. Ulangi dari langkah 2 untuk aplikasi berikutnya, menggunakan Main file path yang berbeda.
 
-## 2. Secrets dan akses aplikasi
+Nama aplikasi dapat dibedakan, misalnya `ai-project-control`, `ai-project-control-v1`, `evm-performance-dashboard`, `project-controls-dashboard`, dan `pm-controls-workbench`.
 
-Di aplikasi Streamlit Cloud, buka **App settings → Secrets** dan tambahkan konfigurasi berikut. Ganti nilai contoh dengan password/API key milik sendiri; jangan pernah commit secrets ke GitHub.
+## 3. Secrets untuk aplikasi utama
+
+Hanya konfigurasi fitur yang benar-benar dipakai yang perlu dimasukkan. Buka **App settings → Secrets** pada deployment AI Project Control Primary. Contoh:
 
 ```toml
 PROJECT_CONTROL_REQUIRE_AUTH = "true"
 PROJECT_CONTROL_ACCESS_PASSWORD = "GANTI_DENGAN_PASSWORD_PANJANG_DAN_UNIK"
 
-# Isi hanya jika fitur terkait digunakan:
+# Opsional — isi jika mengaktifkan fitur AI atau Telegram
 GROQ_API_KEY = ""
 GEMINI_API_KEY = ""
 TELEGRAM_BOT_TOKEN = ""
 TELEGRAM_CHAT_ID = ""
 ```
 
-Gerbang password saat ini adalah shared-password sederhana. Semua pengguna yang mengetahui password memiliki akses yang sama; belum ada akun individual atau role-based access control.
+Jangan commit API key, password, token Telegram, atau file `secrets.toml` ke GitHub. Untuk aplikasi EVM, Project Controls, dan PM Controls, tidak diperlukan API key untuk fungsi analisis inti.
 
-## 3. Batasan paket gratis dan data
+Shared-password adalah gerbang akses sederhana, bukan akun individual atau role-based access control. Jangan bagikan password kepada pihak yang tidak berwenang.
 
-- Aplikasi dapat tidur ketika tidak aktif dan memerlukan waktu untuk bangun kembali.
-- Resource CPU/RAM dan penggunaan memiliki batas paket gratis Streamlit.
-- Penyimpanan lokal SQLite pada Community Cloud **tidak dijamin persisten**. Data dapat hilang saat aplikasi direstart, diredeploy, atau instance diganti.
-- Gunakan hanya data demo/non-rahasia untuk uji coba. Jangan unggah data kontrak, biaya, tender, payroll, atau dokumen proyek rahasia ke instance demo.
-- Fitur backup/restore dapat membuat file backup, tetapi tidak menggantikan backup eksternal yang aman dan tahan lama.
-- Jangan menganggap Community Cloud sebagai database multi-user/produksi. Untuk data operasional, diperlukan database eksternal persisten dan kontrol akses yang sesuai; hal tersebut dapat menimbulkan biaya terpisah.
+## 4. Batasan penyimpanan dan data
 
-## 4. Verifikasi setelah deploy
+- Community Cloud dapat membuat aplikasi tidur ketika tidak aktif dan memerlukan waktu untuk bangun kembali.
+- Penyimpanan file lokal/SQLite tidak boleh dianggap persisten. Data lokal dapat hilang saat restart, redeploy, atau instance diganti.
+- Untuk uji coba gunakan data sintetis/non-rahasia. Jangan unggah tender, kontrak, payroll, data biaya rahasia, atau dokumen klien.
+- Aplikasi Primary dan Legacy V1 memiliki workspace/database terpisah. Data keduanya tidak tersinkron.
+- EVM Performance Dashboard membutuhkan kolom Baseline Cost, Actual Cost, dan % Complete.
+- Project Controls Dashboard menerima empat CSV: cost/schedule timeseries, milestone, risk, dan change register.
+- PM Controls Workbench menerima data aktivitas untuk CPM/PERT/crashing; fitur EVM memerlukan PMB JSON yang dibuat dengan `pm.plan(...).save(...)`.
 
-- Buka URL aplikasi dan pastikan layar login tampil.
-- Masukkan shared password yang dikonfigurasi.
-- Buka seluruh halaman dari sidebar.
-- Uji impor menggunakan dataset dummy.
-- Uji Groq/Gemini/Telegram hanya setelah secrets terkait diisi dan dengan persetujuan pengiriman data yang sesuai.
-- Periksa log aplikasi jika proses build atau startup gagal.
+## 5. Uji penerimaan setelah setiap deployment
 
-## 5. Menghubungkan ke website portfolio
+Untuk setiap URL:
 
-Setelah URL `*.streamlit.app` berhasil dibuat dan diuji, tambahkan URL tersebut sebagai properti `launch` pada entri AI Project Control di `projects.json` repository `ulilabsyor89`. Tombol Launch tidak boleh diarahkan ke URL tebakan atau aplikasi lain.
+1. Pastikan aplikasi terbuka tanpa error.
+2. Uji dataset contoh yang tersedia.
+3. Uji upload file dummy yang formatnya benar.
+4. Periksa KPI dan hasil perhitungan terhadap hasil yang diketahui.
+5. Uji tombol unduh Excel/CSV/JSON yang tersedia.
+6. Periksa **Manage app → Logs** jika build atau startup gagal.
+
+GitHub Actions memeriksa sintaks entrypoint dan menjalankan smoke test engine/data pipeline. CI hijau tidak berarti aplikasi sudah dibuat di akun Streamlit atau telah lolos pengujian browser.
+
+## 6. Aplikasi web TPPSCI
+
+Folder `tppsci-project-controls-suite-master` adalah aplikasi web Vite/TypeScript, bukan aplikasi Streamlit. Pertahankan sebagai web app terpisah (misalnya GitHub Pages atau static hosting) agar antarmuka aslinya tidak hilang.
+
+## 7. Integrasi ke website portfolio
+
+Setelah setiap URL benar-benar aktif dan diuji, URL dapat ditambahkan sebagai tombol Launch pada website portfolio. Jangan menggunakan URL tebakan. Simpan URL aktual dan cocokkan dengan nama aplikasi yang benar.
