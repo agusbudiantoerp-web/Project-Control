@@ -1,4 +1,5 @@
 """Streamlit entry point for AI Project Control."""
+from ai_project_control.access_control import require_access
 import streamlit as st
 
 from ai_project_control.streamlit_workspace_dashboard import render_project_workspace_dashboard
@@ -10,6 +11,8 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded",
 )
+
+require_access()
 
 st.title("AI Project Control")
 st.caption("Project execution, portfolio governance, risk, forecasting and recovery decision support.")
