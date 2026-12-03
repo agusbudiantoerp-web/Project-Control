@@ -1,4 +1,5 @@
 """Primary Streamlit entry point for persistent Project Workspace data."""
+from ai_project_control.access_control import require_access
 from __future__ import annotations
 
 import streamlit as st
@@ -8,6 +9,7 @@ from ai_project_control.streamlit_workspace_dashboard import render_project_work
 from ai_project_control.workspace_config import get_workspace_database_path
 
 st.set_page_config(page_title="Project Workspace", page_icon="🏗️", layout="wide")
+require_access()
 st.title("Project Workspace")
 st.caption(
     "Import and validate project datasets, save them in the persistent workspace, "
