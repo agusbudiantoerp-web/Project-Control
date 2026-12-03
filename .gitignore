@@ -9,7 +9,8 @@ __pycache__/
 venv/
 
 # Local workspace data and secrets
-.streamlit/
+.streamlit/*
+!.streamlit/config.toml
 secrets.toml
 *.secret
 .project_control/
