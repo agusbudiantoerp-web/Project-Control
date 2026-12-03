@@ -21,9 +21,6 @@ def add_performance_indices(df: pd.DataFrame) -> pd.DataFrame:
     out = df.copy()
     out["sv"] = out["earned_value_cum"] - out["planned_value_cum"]
     out["cv"] = out["earned_value_cum"] - out["actual_cost_cum"]
-    # Guard zero PV/AC the same way project_summary guards zero (bac - ac) for
-    # tcpi: a zero denominator can't yield a meaningful index, so report NaN
-    # instead of letting it silently become inf/-inf.
     out["spi"] = out["earned_value_cum"] / out["planned_value_cum"].replace(0, float("nan"))
     out["cpi"] = out["earned_value_cum"] / out["actual_cost_cum"].replace(0, float("nan"))
     return out
@@ -39,9 +36,10 @@ def project_summary(df: pd.DataFrame, bac: float) -> dict:
     pv, ev, ac = latest["planned_value_cum"], latest["earned_value_cum"], latest["actual_cost_cum"]
     spi, cpi = latest["spi"], latest["cpi"]
 
-    eac = bac / cpi
-    etc = eac - ac
-    vac = bac - eac
+    # EAC is not meaningful when CPI is zero, negative, or undefined.
+    eac = bac / cpi if pd.notna(cpi) and cpi > 0 else float("nan")
+    etc = eac - ac if pd.notna(eac) else float("nan")
+    vac = bac - eac if pd.notna(eac) else float("nan")
     tcpi = (bac - ev) / (bac - ac) if (bac - ac) else float("nan")
 
     return {
@@ -51,14 +49,12 @@ def project_summary(df: pd.DataFrame, bac: float) -> dict:
         "ev": ev,
         "ac": ac,
         "sv": ev - pv,
-        # Same zero-denominator guard as spi/cpi above: a zero pv or ev can't
-        # yield a meaningful percentage, so report NaN instead of inf/-inf.
         "sv_pct": (ev - pv) / pv * 100 if pv else float("nan"),
         "cv": ev - ac,
         "cv_pct": (ev - ac) / ev * 100 if ev else float("nan"),
         "spi": spi,
         "cpi": cpi,
-        "percent_complete": ev / bac * 100,
+        "percent_complete": ev / bac * 100 if bac > 0 else float("nan"),
         "eac": eac,
         "etc": etc,
         "vac": vac,
@@ -71,10 +67,6 @@ def load_milestones(path: str) -> pd.DataFrame:
     df["slip_days"] = (df["current_date"] - df["planned_date"]).dt.days
 
     def _status(slip) -> str:
-        # A missing planned/current date leaves slip_days as NaN. NaN <=
-        # comparisons are always False, so without this explicit branch a
-        # missing-date row would silently fall through to "Delayed" instead
-        # of being flagged as a data-quality gap.
         if pd.isna(slip):
             return "Date Missing"
         return "On Track" if slip <= 0 else ("At Risk" if slip <= 14 else "Delayed")
@@ -97,13 +89,7 @@ def load_change_register(path: str) -> pd.DataFrame:
 
 
 def change_impact_summary(changes: pd.DataFrame, bac: float) -> dict:
-    """Cost/schedule impact of the change register, split approved vs pending.
-
-    Reported alongside the EVM summary, not fed back into CPI/EAC: this keeps
-    performance variance (how well the work is being executed) separate from
-    scope-change variance (how much the baseline itself has moved), which is
-    the distinction a change register is actually for.
-    """
+    """Report approved and pending scope changes separately from EVM performance."""
     approved = changes[changes["status"] == "Approved"]
     pending = changes[changes["status"] == "Pending"]
     approved_cost = approved["cost_impact"].sum()
@@ -118,19 +104,10 @@ def change_impact_summary(changes: pd.DataFrame, bac: float) -> dict:
 
 
 def forecast_completion_date(spi: float | None, project_start: str, planned_finish: str) -> pd.Timestamp | None:
-    """Simple SPI-based forecast: stretch remaining planned duration by 1/SPI.
-
-    Returns None (not yet forecastable) if SPI is missing, NaN, zero, or
-    negative -- a zero or negative SPI has no meaningful "stretch factor"
-    and would otherwise forecast a finish date before project_start, rather
-    than raising ZeroDivisionError.
-    """
+    """SPI-based forecast; return None when SPI cannot produce a valid duration."""
     if spi is None or pd.isna(spi) or spi <= 0:
         return None
     start = pd.Timestamp(project_start)
     planned_end = pd.Timestamp(planned_finish)
     forecast = start + (planned_end - start) / spi
-    # Round to the nearest whole day: the division above leaves a fractional
-    # day that would otherwise floor-truncate wherever this is rendered as a
-    # date, silently shifting the displayed forecast a day earlier.
     return forecast.round("D")
