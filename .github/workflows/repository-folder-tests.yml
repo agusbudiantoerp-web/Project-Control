@@ -26,6 +26,17 @@ permissions:
   contents: read
 
 jobs:
+  streamlit-entrypoints:
+    name: Streamlit entrypoint syntax validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Compile standalone Streamlit apps
+        run: |
+          python -m compileall -q app.py EVM_Project-main/streamlit_app.py project-controls-dashboard-main/streamlit_app.py pmcontrols-main/streamlit_app.py
   pmcontrols-library:
     name: pmcontrols-main — CPM, PERT, EVM and crashing
     runs-on: ubuntu-latest
