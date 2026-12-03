@@ -1,4 +1,5 @@
 """Persisted project financial-control view backed by the local workspace."""
+from ai_project_control.access_control import require_access
 import json
 import streamlit as st
 
@@ -7,6 +8,7 @@ from ai_project_control.executive_report_export import build_executive_report_pd
 from ai_project_control.workspace_config import get_workspace_database_path
 
 st.set_page_config(page_title="Saved Project Financial Control", page_icon="📊", layout="wide")
+require_access()
 st.title("Saved Project Financial Control")
 st.caption("Analisis EVM dan skenario biaya dari data proyek yang sudah diimpor dan disimpan di workspace lokal.")
 database_path = get_workspace_database_path()
