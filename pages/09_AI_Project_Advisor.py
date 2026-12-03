@@ -1,4 +1,5 @@
 """Evidence-grounded Groq/Gemini project advisor for the saved primary workspace."""
+from ai_project_control.access_control import require_access
 from __future__ import annotations
 
 import os
@@ -13,6 +14,7 @@ from ai_project_control.workspace_config import get_workspace_database_path
 from ai_project_control.workspace_service import build_workspace_overview
 
 st.set_page_config(page_title="AI Project Advisor", page_icon="🤖", layout="wide")
+require_access()
 st.title("AI Project Advisor — Groq / Gemini")
 st.caption(
     "Analisis manajemen berbasis data proyek tersimpan. AI hanya memberi narasi dan rekomendasi; "
