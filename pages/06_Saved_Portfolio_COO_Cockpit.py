@@ -1,4 +1,5 @@
 """Portfolio COO cockpit reading all projects saved in the local workspace."""
+from ai_project_control.access_control import require_access
 import json
 import streamlit as st
 
@@ -7,6 +8,7 @@ from ai_project_control.executive_report_export import build_executive_report_pd
 from ai_project_control.workspace_config import get_workspace_database_path
 
 st.set_page_config(page_title="Saved Portfolio COO Cockpit", page_icon="🏢", layout="wide")
+require_access()
 st.title("Saved Portfolio — COO Executive Cockpit")
 st.caption("Ringkasan lintas proyek yang sudah tersimpan dalam workspace SQLite lokal.")
 database_path = get_workspace_database_path()
