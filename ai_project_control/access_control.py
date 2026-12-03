@@ -1,9 +1,9 @@
-"""Optional single-password access gate for controlled hosted deployments.
+"""Optional shared-password gate for hosted Streamlit deployments.
 
-Set PROJECT_CONTROL_REQUIRE_AUTH=true and PROJECT_CONTROL_ACCESS_PASSWORD in
-the hosting provider's secret environment. Local development remains unchanged
-when the gate is disabled. This is a lightweight shared-password gate, not
-per-user identity, role-based authorization, or an audit-grade identity system.
+Configure PROJECT_CONTROL_REQUIRE_AUTH=true and
+PROJECT_CONTROL_ACCESS_PASSWORD in Streamlit Community Cloud > App settings >
+Secrets. This is a lightweight shared-password gate, not per-user identity or
+role-based authorization.
 """
 from __future__ import annotations
 
@@ -13,17 +13,28 @@ import os
 import streamlit as st
 
 
+def _setting(name: str, default: str = "") -> str:
+    value = os.getenv(name)
+    if value is not None:
+        return str(value)
+    try:
+        value = st.secrets.get(name, default)
+    except Exception:
+        value = default
+    return str(value)
+
+
 def require_access() -> bool:
     """Stop page execution until the configured shared access password is supplied."""
-    enabled = os.getenv("PROJECT_CONTROL_REQUIRE_AUTH", "false").strip().lower()
+    enabled = _setting("PROJECT_CONTROL_REQUIRE_AUTH", "false").strip().lower()
     if enabled not in {"1", "true", "yes", "on"}:
         return True
 
-    expected = os.getenv("PROJECT_CONTROL_ACCESS_PASSWORD", "")
+    expected = _setting("PROJECT_CONTROL_ACCESS_PASSWORD", "")
     if not expected:
         st.error(
-            "Aplikasi dikunci: PROJECT_CONTROL_ACCESS_PASSWORD belum dikonfigurasi "
-            "pada environment hosting."
+            "Aplikasi dikunci: tambahkan PROJECT_CONTROL_ACCESS_PASSWORD "
+            "pada Streamlit Community Cloud > App settings > Secrets."
         )
         st.stop()
         return False
@@ -37,7 +48,7 @@ def require_access() -> bool:
         return True
 
     st.title("AI Project Control — Secure Access")
-    st.caption("Masukkan password akses yang diberikan oleh administrator workspace.")
+    st.caption("Masukkan password akses workspace.")
     with st.form("pc_access_login"):
         supplied = st.text_input("Access password", type="password")
         submitted = st.form_submit_button("Sign in")
