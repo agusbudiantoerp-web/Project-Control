@@ -1,0 +1,50 @@
+name: Standalone Streamlit app validation
+on:
+  push:
+    branches: [ai-project-control-integration]
+    paths:
+      - 'EVM_Project-main/**'
+      - 'project-controls-dashboard-main/**'
+      - 'pmcontrols-main/**'
+      - 'ai_project_control/**'
+      - '.github/workflows/standalone-streamlit-validation.yml'
+  pull_request:
+    branches: [ai-project-control-integration]
+jobs:
+  compile-entrypoints:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Compile independent Streamlit entrypoints
+        run: |
+          python -m py_compile EVM_Project-main/streamlit_app.py
+          python -m py_compile project-controls-dashboard-main/streamlit_app.py
+          python -m py_compile pmcontrols-main/streamlit_app.py
+          python -m py_compile ai_project_control/app.py
+      - name: Install PM Controls app dependencies
+        run: pip install -r pmcontrols-main/requirements.txt
+      - name: Smoke-test PM Controls engines
+        run: |
+          PYTHONPATH=pmcontrols-main python - <<'PY'
+          import pmcontrols as pm
+          activities = [
+              {"id":"A","predecessors":[],"duration":2},
+              {"id":"B","predecessors":["A"],"duration":3},
+          ]
+          assert pm.cpm(activities).stats["project_duration"] == 5
+          pert = [
+              {"id":"A","predecessors":[],"a":1,"m":2,"b":4},
+              {"id":"B","predecessors":["A"],"a":2,"m":3,"b":7},
+          ]
+          assert pm.pert(pert).stats["mc_p80"] > 0
+          crash = [
+              {"id":"A","predecessors":[],"duration":5,"crash_duration":3,"crash_cost":100},
+              {"id":"B","predecessors":["A"],"duration":5,"crash_duration":3,"crash_cost":150},
+          ]
+          result = pm.crash(crash, target=8)
+          assert result.stats["achieved_duration"] <= 8.000001
+          print("CPM, PERT Monte Carlo and crashing smoke tests passed")
+          PY
