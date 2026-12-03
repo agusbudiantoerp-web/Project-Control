@@ -2,6 +2,7 @@
 
 Input columns required: Baseline Cost, Actual Cost and % Complete.
 Undefined CPI/SPI values are written as blank Excel cells, never assumed to be 1.0.
+The historical PV ($)/EV ($) output headers are retained for Power BI compatibility.
 """
 from pathlib import Path
 import openpyxl
@@ -37,17 +38,22 @@ def parse_number(value):
     except (TypeError, ValueError):
         return None
 
-clean_headers = [h for h in headers if h not in ["PV", "EV", "AC", "CV", "SV", "CPI", "SPI", "PV ($)", "EV ($)", "AC ($)", "CV ($)", "SV ($)"]]
-new_headers = clean_headers + ["PV", "EV", "AC", "CV", "SV", "CPI", "SPI"]
-rows = [new_headers]
+calculated_headers = ["PV ($)", "EV ($)", "AC ($)", "CV ($)", "SV ($)", "CPI", "SPI"]
+clean_headers = [h for h in headers if h not in calculated_headers]
+rows = [clean_headers + calculated_headers]
+invalid_cells = 0
 for row in sheet.iter_rows(min_row=2, values_only=True):
     if id_idx is not None and row[id_idx] is None:
         continue
     baseline = parse_number(row[baseline_idx])
     actual = parse_number(row[actual_idx])
     progress = parse_number(row[progress_idx])
-    if baseline is None or actual is None or progress is None:
-        raise ValueError(f"Invalid numeric input in task row {len(rows) + 1}; correct the workbook before processing.")
+    # Preserve processability for partially populated task rows, but report the
+    # number of source cells that were missing or non-numeric.
+    invalid_cells += sum(value is None for value in (baseline, actual, progress))
+    baseline = baseline if baseline is not None else 0.0
+    actual = actual if actual is not None else 0.0
+    progress = progress if progress is not None else 0.0
     if 0 <= progress <= 1:
         progress *= 100
     progress = min(100.0, max(0.0, progress))
@@ -68,3 +74,5 @@ for values in rows:
     out_sheet.append(values)
 out_wb.save(output_path)
 print(f"EVM processing completed: {len(rows) - 1} activities -> {output_path}")
+if invalid_cells:
+    print(f"WARNING: {invalid_cells} missing/non-numeric source cells were treated as zero; review the source workbook.")
