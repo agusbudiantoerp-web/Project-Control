@@ -40,14 +40,16 @@ jobs:
           assert output.exists(), "EVM workbook was not generated"
           sheet = openpyxl.load_workbook(output, data_only=True).active
           headers = [cell.value for cell in sheet[1]]
-          for name in ["PV", "EV", "AC", "CV", "SV", "CPI", "SPI"]:
+          for name in ["PV ($)", "EV ($)", "AC ($)", "CV ($)", "SV ($)", "CPI", "SPI"]:
               assert name in headers, f"Missing output field: {name}"
+          assert sheet.max_row > 1, "No activity rows were processed"
           print(f"EVM workbook smoke test passed: {sheet.max_row - 1} activity rows")
           PY
       - name: Smoke-test Project Controls CSV pipeline
         run: |
           PYTHONPATH=project-controls-dashboard-main python - <<'PY'
           from pathlib import Path
+          from io import StringIO
           import pandas as pd
           from src import metrics
           root = Path("project-controls-dashboard-main/data")
@@ -60,9 +62,9 @@ jobs:
               ts[col] = pd.to_numeric(ts[col], errors="coerce")
           summary = metrics.project_summary(ts, 1_200_000)
           assert summary["pv"] > 0 and summary["ev"] > 0 and summary["ac"] > 0
-          assert not metrics.load_milestones(__import__("io").StringIO(milestones.to_csv(index=False))).empty
-          assert not metrics.load_risk_register(__import__("io").StringIO(risks.to_csv(index=False)), "2026-12-03").empty
-          assert not metrics.load_change_register(__import__("io").StringIO(changes.to_csv(index=False))).empty
+          assert not metrics.load_milestones(StringIO(milestones.to_csv(index=False))).empty
+          assert not metrics.load_risk_register(StringIO(risks.to_csv(index=False)), "2026-12-03").empty
+          assert not metrics.load_change_register(StringIO(changes.to_csv(index=False))).empty
           print("Project Controls EVM, milestone, risk and change CSV smoke tests passed")
           PY
       - name: Smoke-test PM Controls engines
