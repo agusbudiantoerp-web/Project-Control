@@ -21,11 +21,50 @@ jobs:
       - name: Compile independent Streamlit entrypoints
         run: |
           python -m py_compile EVM_Project-main/streamlit_app.py
+          python -m py_compile EVM_Project-main/main.py
           python -m py_compile project-controls-dashboard-main/streamlit_app.py
           python -m py_compile pmcontrols-main/streamlit_app.py
           python -m py_compile ai_project_control/app.py
-      - name: Install PM Controls app dependencies
-        run: pip install -r pmcontrols-main/requirements.txt
+      - name: Install standalone application dependencies
+        run: |
+          pip install -r EVM_Project-main/requirements.txt
+          pip install -r project-controls-dashboard-main/requirements.txt
+          pip install -r pmcontrols-main/requirements.txt
+      - name: Smoke-test EVM workbook processor
+        run: |
+          python EVM_Project-main/main.py
+          python - <<'PY'
+          from pathlib import Path
+          import openpyxl
+          output = Path("EVM_Project-main/evm_processed_data.xlsx")
+          assert output.exists(), "EVM workbook was not generated"
+          sheet = openpyxl.load_workbook(output, data_only=True).active
+          headers = [cell.value for cell in sheet[1]]
+          for name in ["PV", "EV", "AC", "CV", "SV", "CPI", "SPI"]:
+              assert name in headers, f"Missing output field: {name}"
+          print(f"EVM workbook smoke test passed: {sheet.max_row - 1} activity rows")
+          PY
+      - name: Smoke-test Project Controls CSV pipeline
+        run: |
+          PYTHONPATH=project-controls-dashboard-main python - <<'PY'
+          from pathlib import Path
+          import pandas as pd
+          from src import metrics
+          root = Path("project-controls-dashboard-main/data")
+          ts = pd.read_csv(root / "cost_schedule_timeseries.csv")
+          milestones = pd.read_csv(root / "milestones.csv")
+          risks = pd.read_csv(root / "risk_register.csv")
+          changes = pd.read_csv(root / "change_register.csv")
+          ts["period_label"] = pd.to_datetime(ts["period_label"])
+          for col in ["planned_value_cum", "earned_value_cum", "actual_cost_cum"]:
+              ts[col] = pd.to_numeric(ts[col], errors="coerce")
+          summary = metrics.project_summary(ts, 1_200_000)
+          assert summary["pv"] > 0 and summary["ev"] > 0 and summary["ac"] > 0
+          assert not metrics.load_milestones(__import__("io").StringIO(milestones.to_csv(index=False))).empty
+          assert not metrics.load_risk_register(__import__("io").StringIO(risks.to_csv(index=False)), "2026-12-03").empty
+          assert not metrics.load_change_register(__import__("io").StringIO(changes.to_csv(index=False))).empty
+          print("Project Controls EVM, milestone, risk and change CSV smoke tests passed")
+          PY
       - name: Smoke-test PM Controls engines
         run: |
           PYTHONPATH=pmcontrols-main python - <<'PY'
