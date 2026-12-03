@@ -29,6 +29,10 @@ Integrated Streamlit workspace for project execution control, portfolio governan
 - [Panduan pengguna Bahasa Indonesia](docs/PANDUAN_PENGGUNA.md)
 - [Release readiness dan rencana pengujian akhir](docs/RELEASE_READINESS.md)
 
+## Deploy gratis ke Streamlit Community Cloud
+
+Ikuti [Panduan Deployment Streamlit Community Cloud](docs/DEPLOY_STREAMLIT_COMMUNITY_CLOUD.md) untuk deploy gratis dari GitHub. Catatan penting: SQLite lokal di Community Cloud tidak dijamin persisten; gunakan data demo/non-rahasia saja.
+
 ## Requirements
 
 - Python 3.11
