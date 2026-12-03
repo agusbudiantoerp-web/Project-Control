@@ -1,5 +1,10 @@
 # AI Project Control
 
+> **Portfolio:** [AI Project Control — Agus Budianto Ulil Absyor](https://agusbudiantoerp-web.github.io/ulilabsyor89/project-portfolio/ai-project-control.html)  
+> **Main portfolio:** [agusbudiantoerp-web.github.io/ulilabsyor89](https://agusbudiantoerp-web.github.io/ulilabsyor89/)
+
+
+
 Integrated Streamlit workspace for project execution control, portfolio governance, risk assessment, forecasting and recovery decision support.
 
 ## Scope
