@@ -1,6 +1,6 @@
-"""Primary Streamlit entry point for persistent Project Workspace data."""
 from __future__ import annotations
 
+"""Primary Streamlit entry point for persistent Project Workspace data."""
 from ai_project_control.access_control import require_access
 
 
