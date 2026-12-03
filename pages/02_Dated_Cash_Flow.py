@@ -1,7 +1,7 @@
-"""Standalone Streamlit page for dated project cash-flow forecasting."""
-from ai_project_control.access_control import require_access
 from __future__ import annotations
 
+"""Standalone Streamlit page for dated project cash-flow forecasting."""
+from ai_project_control.access_control import require_access
 import json
 import streamlit as st
 
