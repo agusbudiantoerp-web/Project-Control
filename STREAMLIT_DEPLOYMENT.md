@@ -1,37 +1,46 @@
-# Streamlit Community Cloud deployment map
+# Streamlit Community Cloud — peta aplikasi mandiri
 
-Repository: `agusbudiantoerp-web/Project-Control`
+Repository: `agusbudiantoerp-web/Project-Control`  
 Branch: `ai-project-control-integration`
 
-Deploy each entrypoint as a separate Streamlit Community Cloud app using the same repository and branch.
+Aplikasi berikut dipasang sebagai **aplikasi Streamlit terpisah**, masing-masing memiliki URL, entrypoint, dan dependency file sendiri. Pilih satu baris per proses deployment.
 
-| Application | Main file path | Dependencies |
+| No. | Aplikasi | Main file path | Dependency file | Karakter aplikasi |
+|---:|---|---|---|---|
+| 1 | AI Project Control — Primary | `app.py` | `requirements.txt` (root) | Workspace utama multipage |
+| 2 | AI Project Control — Legacy V1 | `ai_project_control/app.py` | `ai_project_control/requirements.txt` | Aplikasi V1 historis yang berdiri sendiri |
+| 3 | EVM Performance Dashboard | `EVM_Project-main/streamlit_app.py` | `EVM_Project-main/requirements.txt` | Analisis EVM dari Excel Microsoft Project |
+| 4 | Project Controls Dashboard | `project-controls-dashboard-main/streamlit_app.py` | `project-controls-dashboard-main/requirements.txt` | Status proyek, tren EVM, milestone, risiko, dan perubahan |
+| 5 | PM Controls Workbench | `pmcontrols-main/streamlit_app.py` | `pmcontrols-main/requirements.txt` | CPM, PERT/Monte Carlo, crashing, dan EVM |
+
+## Cara membuat setiap aplikasi
+
+1. Login ke https://share.streamlit.io/ menggunakan akun GitHub yang memiliki akses ke repository.
+2. Pilih **Create app** → **Deploy a public app from GitHub** (label dapat sedikit berbeda).
+3. Repository: `agusbudiantoerp-web/Project-Control`.
+4. Branch: `ai-project-control-integration`.
+5. Masukkan `Main file path` persis seperti tabel di atas.
+6. Deploy. Ulangi proses tersebut untuk setiap aplikasi yang ingin dipasang.
+
+Streamlit Community Cloud biasanya mendeteksi `requirements.txt` di root atau di direktori entrypoint. Pastikan dependency file yang sesuai berada di direktori aplikasi; bila Cloud memilih file yang berbeda, deployment log akan memperlihatkan dependency yang dipasang.
+
+## Folder yang tidak dipaksakan menjadi Streamlit
+
+| Folder | Keputusan | Alasan |
 |---|---|---|
-| AI Project Control — primary multipage app | `app.py` | `requirements.txt` |
-| EVM Performance Dashboard | `EVM_Project-main/streamlit_app.py` | `EVM_Project-main/requirements.txt` |
-| Project Controls Dashboard | `project-controls-dashboard-main/streamlit_app.py` | `project-controls-dashboard-main/requirements.txt` |
-| PM Controls Workbench | `pmcontrols-main/streamlit_app.py` | `pmcontrols-main/requirements.txt` |
+| `tppsci-project-controls-suite-master` | Aplikasi mandiri, tetapi bukan Streamlit | Aplikasi web Vite/TypeScript; pertahankan UI browser aslinya dan deploy sebagai static web app. |
+| `tests/` dan folder test di setiap proyek | Bukan aplikasi | Berisi pengujian otomatis. |
+| Modul/library di dalam `ai_project_control/` | Tidak dipisah satu per satu | Komponen engine yang digunakan oleh aplikasi V1/utama, bukan produk UI mandiri. |
 
-## Deployment steps
+## Batas fungsi yang perlu diketahui
 
-1. Sign in at https://share.streamlit.io/ using the GitHub account with access to this repository.
-2. Select **Create app** and choose the GitHub deployment option.
-3. Select repository `agusbudiantoerp-web/Project-Control`.
-4. Select branch `ai-project-control-integration`.
-5. Enter the exact main file path from the table above and deploy.
-6. Repeat for each entrypoint to create separate app URLs.
+- **EVM Performance Dashboard:** menerima workbook Excel dan menghasilkan workbook EVM. CPI/SPI ditampilkan N/A bila penyebut nol; hasil bergantung pada kolom Baseline Cost, Actual Cost, dan % Complete.
+- **Project Controls Dashboard:** entrypoint Streamlit yang tersedia saat ini menjalankan dataset demonstrasi bawaan. Upload empat dataset proyek belum tersedia pada UI ini; jangan menganggapnya siap untuk data proyek aktual sebelum fitur input tersebut dilengkapi.
+- **PM Controls Workbench:** mendukung data aktivitas untuk CPM dan PERT; EVM membutuhkan PMB JSON. Kemampuan crashing dan visualisasi lanjutan engine belum seluruhnya terekspos pada UI saat ini.
+- **AI Project Control — Primary:** menggunakan SQLite lokal. Filesystem Streamlit Cloud tidak boleh dianggap sebagai penyimpanan permanen atau multi-user. Jangan gunakan data rahasia/operasional penting sebelum database bersama yang persisten, autentikasi, otorisasi dan backup disiapkan.
+- **AI Project Control — Legacy V1:** aplikasi lama memakai database dan workspace terpisah; data tidak tersinkron dengan aplikasi utama.
+- Fitur Groq/Gemini dan Telegram memerlukan secret yang dikonfigurasi di pengaturan aplikasi Streamlit. Jangan menyimpan API key atau token di GitHub.
 
-## Operating boundaries
+## Status validasi
 
-- The primary AI Project Control workspace currently uses local SQLite. Streamlit Community Cloud's local filesystem is not durable shared storage. Do not use it for confidential or business-critical records until persistent/shared database storage, authentication and backups are configured.
-- Optional Groq/Gemini features require keys in Streamlit **Settings → Secrets**. Never commit API keys to GitHub.
-- EVM accepts Excel uploads and provides an output workbook. CPI/SPI are unavailable when denominators are zero.
-- Project Controls Dashboard currently runs checked-in demonstration data; custom CSV uploads are not yet supported in this initial UI.
-- PM Controls Workbench supports editable/uploaded activity data for CPM and PERT. EVM requires a PMB JSON.
-- `ai_project_control/app.py` is explicitly historical V1. Deploy repository-root `app.py` as the primary AI Project Control application.
-- `tppsci-project-controls-suite-master` is a Vite/TypeScript web application, not a Streamlit app; publish it on a static web host.
-- Engine folders and test folders are not standalone web apps.
-
-## Validation boundary
-
-GitHub Actions tests validate the underlying engines. They do not create Streamlit Cloud apps, configure account secrets, or perform browser acceptance tests. After deployment, test each app URL using non-confidential sample data.
+GitHub Actions sebelumnya telah menjalankan pengujian engine untuk folder terkait. Tes CI tidak otomatis membuat aplikasi di akun Streamlit, tidak mengatur secrets, dan tidak menggantikan uji browser pada setiap URL. Setelah deployment, lakukan smoke test tiap aplikasi menggunakan data sintetis/non-rahasia. Status deployment hanya boleh disebut selesai setelah URL aplikasi benar-benar aktif dan diuji.
