@@ -1,10 +1,12 @@
 """Streamlit page for integrated EVM and cost forecast review."""
+from ai_project_control.access_control import require_access
 import json
 import streamlit as st
 
 from ai_project_control.financial_control_brief import build_financial_control_brief
 
 st.set_page_config(page_title="EVM & Cost Control", page_icon="📈", layout="wide")
+require_access()
 st.title("EVM & Cost Forecast Control")
 st.caption("PV, EV, AC, BAC, SPI, CPI and transparent Estimate-at-Completion scenarios.")
 st.warning("Input contoh adalah ilustrasi. Gunakan data progress dan actual cost yang tervalidasi sebelum mengambil keputusan.")
