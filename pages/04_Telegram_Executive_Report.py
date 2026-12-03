@@ -1,4 +1,5 @@
 """Explicit Telegram executive report composer and sender."""
+from ai_project_control.access_control import require_access
 from __future__ import annotations
 
 import json
@@ -11,6 +12,7 @@ from ai_project_control.telegram_executive_reporting import (
 )
 
 st.set_page_config(page_title="Telegram Executive Report", page_icon="✈️", layout="wide")
+require_access()
 st.title("Telegram Executive Report")
 st.caption("Compose a factual executive summary and send only after an explicit user action.")
 st.warning("Telegram delivery requires a bot token and chat ID configured in Streamlit secrets or environment variables. Never paste credentials into this form.")
