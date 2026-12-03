@@ -1,0 +1,116 @@
+name: Repository folder-level tests
+
+on:
+  push:
+    branches:
+      - ai-project-control-integration
+    paths:
+      - "EVM_Project-main/**"
+      - "pmcontrols-main/**"
+      - "project-controls-dashboard-main/**"
+      - "tppsci-project-controls-suite-master/**"
+      - ".github/workflows/repository-folder-tests.yml"
+  pull_request:
+    branches:
+      - ai-project-control-integration
+      - main
+    paths:
+      - "EVM_Project-main/**"
+      - "pmcontrols-main/**"
+      - "project-controls-dashboard-main/**"
+      - "tppsci-project-controls-suite-master/**"
+      - ".github/workflows/repository-folder-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pmcontrols-library:
+    name: pmcontrols-main — CPM, PERT, EVM and crashing
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: pmcontrols-main
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: pmcontrols-main/pyproject.toml
+      - name: Install package and test dependencies
+        run: python -m pip install --upgrade pip && python -m pip install -e ".[dev]"
+      - name: Run folder test suite
+        run: python -m pytest -q tests
+
+  project-controls-dashboard:
+    name: project-controls-dashboard-main — dashboard analytics
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: project-controls-dashboard-main
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Install dashboard and test dependencies
+        run: python -m pip install --upgrade pip && python -m pip install -r requirements.txt -r requirements-dev.txt
+      - name: Run folder test suite
+        run: python -m pytest -q tests
+
+  tppsci-suite:
+    name: tppsci-project-controls-suite-master — TypeScript, Vitest and production build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tppsci-project-controls-suite-master
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: tppsci-project-controls-suite-master/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Run unit tests
+        run: npm test
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Build production bundle
+        run: npm run build
+
+  evm-project:
+    name: EVM_Project-main — Excel input/output smoke test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: EVM_Project-main
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Install Excel dependency
+        run: python -m pip install --upgrade pip && python -m pip install openpyxl
+      - name: Run EVM processor on committed sample workbook
+        run: python main.py
+      - name: Verify generated workbook structure and sample calculations
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import openpyxl
+
+          output = Path("evm_processed_data.xlsx")
+          assert output.exists(), "EVM output workbook was not created"
+          workbook = openpyxl.load_workbook(output, data_only=True)
+          sheet = workbook["EVM Data"]
+          headers = [cell.value for cell in sheet[1]]
+          required = ["PV ($)", "EV ($)", "AC ($)", "CV ($)", "SV ($)", "CPI", "SPI"]
+          missing = [name for name in required if name not in headers]
+          assert not missing, f"Missing calculated columns: {missing}"
+          assert sheet.max_row > 1, "No task rows were processed"
+          print(f"Verified {sheet.max_row - 1} task rows and all EVM output columns")
+          PY
