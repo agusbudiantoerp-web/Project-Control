@@ -1,4 +1,5 @@
 """Local workspace backup and per-project import history."""
+from ai_project_control.access_control import require_access
 import sqlite3
 import streamlit as st
 
@@ -8,6 +9,7 @@ from ai_project_control.workspace_restore import restore_workspace_backup
 from ai_project_control.workspace_config import get_workspace_database_path
 
 st.set_page_config(page_title="Workspace Backup & Audit", page_icon="🗄️", layout="wide")
+require_access()
 st.title("Workspace Backup & Import History")
 st.caption("Backup file SQLite dan riwayat impor lokal untuk membantu pengelolaan data.")
 restore_result = st.session_state.pop("workspace_restore_result", None)
