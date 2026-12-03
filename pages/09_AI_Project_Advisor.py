@@ -1,7 +1,7 @@
-"""Evidence-grounded Groq/Gemini project advisor for the saved primary workspace."""
-from ai_project_control.access_control import require_access
 from __future__ import annotations
 
+"""Evidence-grounded Groq/Gemini project advisor for the saved primary workspace."""
+from ai_project_control.access_control import require_access
 import os
 
 import pandas as pd
