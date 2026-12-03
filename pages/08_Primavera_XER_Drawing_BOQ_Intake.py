@@ -1,4 +1,5 @@
 """Import Primavera P6 XER schedules and review Gemini drawing takeoff drafts."""
+from ai_project_control.access_control import require_access
 from __future__ import annotations
 
 import hashlib
@@ -21,6 +22,7 @@ from ai_project_control.telegram_document_intake import fetch_latest_telegram_pd
 from ai_project_control.workspace_config import get_workspace_database_path
 
 st.set_page_config(page_title="P6 XER & Drawing BOQ Intake", page_icon="📐", layout="wide")
+require_access()
 st.title("Primavera P6 XER & Drawing-to-BOQ Intake")
 st.caption(
     "Import jadwal P6 ke workspace utama dan buat draft BOQ dari satu halaman gambar "
