@@ -1,81 +1,70 @@
+"""Command-line EVM workbook processor.
+
+Input columns required: Baseline Cost, Actual Cost and % Complete.
+Undefined CPI/SPI values are written as blank Excel cells, never assumed to be 1.0.
+"""
+from pathlib import Path
 import openpyxl
-import os
 
-file_path = 'msp_export.xlsx'
+BASE_DIR = Path(__file__).resolve().parent
+file_path = BASE_DIR / "msp_export.xlsx"
+output_path = BASE_DIR / "evm_processed_data.xlsx"
 
-if not os.path.exists(file_path):
-    print(f"❌ Error: Could not find '{file_path}' in current folder!")
-else:
-    # 1. Load Workbook and Sheet
-    wb = openpyxl.load_workbook(file_path)
-    sheet = wb.active
+if not file_path.exists():
+    raise FileNotFoundError(f"Could not find input workbook: {file_path}")
 
-    headers = [cell.value for cell in sheet[1]]
-    
-    # Helper function to support column names with spaces or underscores
-    def get_col_idx(*col_names):
-        for name in col_names:
-            if name in headers:
-                return headers.index(name)
+wb = openpyxl.load_workbook(file_path, data_only=True)
+sheet = wb.active
+headers = [cell.value for cell in sheet[1]]
+
+def get_col_idx(*names):
+    normalized = {str(value).strip().lower().replace(" ", "_"): i for i, value in enumerate(headers) if value is not None}
+    return next((normalized[name.lower().replace(" ", "_")] for name in names if name.lower().replace(" ", "_") in normalized), None)
+
+id_idx = get_col_idx("ID", "id")
+baseline_idx = get_col_idx("Baseline Cost", "Baseline_Cost")
+actual_idx = get_col_idx("Actual Cost", "Actual_Cost")
+progress_idx = get_col_idx("% Complete", "Percent_Complete", "%_Complete")
+missing = [name for name, idx in [("Baseline Cost", baseline_idx), ("Actual Cost", actual_idx), ("% Complete", progress_idx)] if idx is None]
+if missing:
+    raise ValueError("Missing required columns: " + ", ".join(missing))
+
+def parse_number(value):
+    if value is None:
+        return None
+    try:
+        return float(str(value).replace("$", "").replace(",", "").strip())
+    except (TypeError, ValueError):
         return None
 
-    id_idx = get_col_idx('ID', 'id')
-    baseline_cost_idx = get_col_idx('Baseline Cost', 'Baseline_Cost')
-    actual_cost_idx = get_col_idx('Actual Cost', 'Actual_Cost')
-    percent_comp_idx = get_col_idx('% Complete', 'Percent_Complete', '%_Complete')
+clean_headers = [h for h in headers if h not in ["PV", "EV", "AC", "CV", "SV", "CPI", "SPI", "PV ($)", "EV ($)", "AC ($)", "CV ($)", "SV ($)"]]
+new_headers = clean_headers + ["PV", "EV", "AC", "CV", "SV", "CPI", "SPI"]
+rows = [new_headers]
+for row in sheet.iter_rows(min_row=2, values_only=True):
+    if id_idx is not None and row[id_idx] is None:
+        continue
+    baseline = parse_number(row[baseline_idx])
+    actual = parse_number(row[actual_idx])
+    progress = parse_number(row[progress_idx])
+    if baseline is None or actual is None or progress is None:
+        raise ValueError(f"Invalid numeric input in task row {len(rows) + 1}; correct the workbook before processing.")
+    if 0 <= progress <= 1:
+        progress *= 100
+    progress = min(100.0, max(0.0, progress))
+    pv = baseline
+    ev = baseline * progress / 100.0
+    ac = actual
+    cv = ev - ac
+    sv = ev - pv
+    cpi = round(ev / ac, 3) if ac != 0 else None
+    spi = round(ev / pv, 3) if pv != 0 else None
+    original = [row[headers.index(h)] for h in clean_headers]
+    rows.append(original + [pv, ev, ac, cv, sv, cpi, spi])
 
-    # Remove existing calculated EVM columns if present
-    clean_headers = [h for h in headers if h not in ['PV ($)', 'EV ($)', 'AC ($)', 'CV ($)', 'SV ($)', 'CPI', 'SPI']]
-    
-    new_headers = clean_headers + ['PV ($)', 'EV ($)', 'AC ($)', 'CV ($)', 'SV ($)', 'CPI', 'SPI']
-    processed_data = [new_headers]
-
-    # Clean numeric values from string formatting
-    def parse_number(val):
-        if val is None:
-            return 0.0
-        s = str(val).replace('$', '').replace(',', '').strip()
-        try:
-            return float(s)
-        except ValueError:
-            return 0.0
-
-    # 2. Iterate through task rows and calculate EVM metrics
-    for row in sheet.iter_rows(min_row=2, values_only=True):
-        if id_idx is not None and row[id_idx] is None:
-            continue
-
-        row_list = [row[headers.index(h)] for h in clean_headers]
-
-        b_cost = parse_number(row[baseline_cost_idx]) if baseline_cost_idx is not None else 0.0
-        a_cost = parse_number(row[actual_cost_idx]) if actual_cost_idx is not None else 0.0
-        p_comp = parse_number(row[percent_comp_idx]) if percent_comp_idx is not None else 0.0
-
-        # Convert ratio to percentage if stored as decimal (e.g., 0.88 -> 88.0)
-        if 0 < p_comp <= 1.0:
-            p_comp = p_comp * 100.0
-
-        # Core EVM Calculations
-        pv = b_cost
-        ev = b_cost * (p_comp / 100.0)
-        ac = a_cost
-        cv = ev - ac
-        sv = ev - pv
-        cpi = round(ev / ac, 2) if ac > 0 else 1.0
-        spi = round(ev / pv, 2) if pv > 0 else 1.0
-
-        row_list.extend([pv, ev, ac, cv, sv, cpi, spi])
-        processed_data.append(row_list)
-
-    # 3. Export processed EVM metrics to a new Excel workbook
-    new_wb = openpyxl.Workbook()
-    new_sheet = new_wb.active
-    new_sheet.title = "EVM Data"
-
-    for r in processed_data:
-        new_sheet.append(r)
-
-    output_path = 'evm_processed_data.xlsx'
-    new_wb.save(output_path)
-
-    print("✅ Data processing completed successfully with corrected columns!")
+out_wb = openpyxl.Workbook()
+out_sheet = out_wb.active
+out_sheet.title = "EVM Data"
+for values in rows:
+    out_sheet.append(values)
+out_wb.save(output_path)
+print(f"EVM processing completed: {len(rows) - 1} activities -> {output_path}")
