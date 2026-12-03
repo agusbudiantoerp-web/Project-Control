@@ -1,7 +1,7 @@
-"""Explicit Telegram executive report composer and sender."""
-from ai_project_control.access_control import require_access
 from __future__ import annotations
 
+"""Explicit Telegram executive report composer and sender."""
+from ai_project_control.access_control import require_access
 import json
 import os
 import streamlit as st
