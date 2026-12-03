@@ -1,4 +1,5 @@
 """Standalone Streamlit page for dated project cash-flow forecasting."""
+from ai_project_control.access_control import require_access
 from __future__ import annotations
 
 import json
@@ -7,6 +8,7 @@ import streamlit as st
 from ai_project_control.dated_cashflow_forecast import build_dated_cashflow_forecast
 
 st.set_page_config(page_title="Dated Cash Flow Forecast", page_icon="💧", layout="wide")
+require_access()
 st.title("Dated Cash Flow Forecast")
 st.caption("Pisahkan arus kas aktual dan rencana berdasarkan tanggal, proyek, dan mata uang.")
 
