@@ -1,6 +1,7 @@
 """COO Performance & Strategic Planning — strategy register and scorecard."""
 from __future__ import annotations
 from datetime import date
+import sqlite3
 import pandas as pd
 import streamlit as st
 from ai_project_control.access_control import require_access
