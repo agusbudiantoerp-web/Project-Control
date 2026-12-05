@@ -65,3 +65,30 @@ def test_snapshot_does_not_mutate_source_records():
     original = dict(source)
     build_cockpit_snapshot([source], as_of=date(2026, 12, 5))
     assert source == original
+
+
+def test_period_filter_is_inclusive_and_does_not_mutate_records():
+    from enterprise_intelligence.cockpit import filter_records_by_period
+
+    first = row("operations", "Production", record_date="2026-11-30", metric_1=10, metric_2=20)
+    middle = row("operations", "Production", record_date="2026-12-01", metric_1=15, metric_2=20)
+    last = row("operations", "Production", record_date="2026-12-31", metric_1=20, metric_2=20)
+    original = dict(middle)
+    selected = filter_records_by_period(
+        [first, middle, last], date(2026, 12, 1), date(2026, 12, 31)
+    )
+    assert selected == [middle, last]
+    assert middle == original
+
+
+def test_period_filter_rejects_reversed_dates_and_skips_invalid_source_dates():
+    import pytest
+    from enterprise_intelligence.cockpit import filter_records_by_period
+
+    valid = row("operations", "Production", record_date="2026-12-05")
+    invalid = row("operations", "Production", record_date="not-a-date")
+    assert filter_records_by_period(
+        [valid, invalid], date(2026, 12, 1), date(2026, 12, 10)
+    ) == [valid]
+    with pytest.raises(ValueError):
+        filter_records_by_period([valid], date(2026, 12, 10), date(2026, 12, 1))
