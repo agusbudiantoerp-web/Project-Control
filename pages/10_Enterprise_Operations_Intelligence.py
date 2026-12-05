@@ -1,7 +1,6 @@
 """Five-engine COO extension; all records use a separate SQLite database."""
 from __future__ import annotations
 
-import io
 import pandas as pd
 import streamlit as st
 
@@ -70,7 +69,7 @@ def records_frame(domain: str) -> pd.DataFrame:
         return pd.DataFrame()
     frame = pd.DataFrame(rows)
     columns = ["record_date", "project_id", "category", "item", "metric_1", "metric_2",
-               "metric_3", "metric_4", "unit", "currency", "status", "owner", "due_date", "notes"]
+               "metric_3", "metric_4", "unit", "currency", "status", "direction", "owner", "due_date", "notes"]
     return frame[[column for column in columns if column in frame.columns]]
 
 def metric_ratio(numerator: float, denominator: float) -> str:
@@ -123,13 +122,21 @@ def show_summary(domain: str, frame: pd.DataFrame) -> None:
         revenue = frame[frame["category"] == "Revenue"]
         claims = frame[frame["category"] == "Claim"]
         cols = st.columns(3)
-        currency = next((str(x) for x in frame["currency"].tolist() if str(x)), "currency not set")
-        cols[0].metric("Original contract value", f"{contract['metric_1'].sum():,.2f} {currency}" if not contract.empty else "Unassessed")
-        cols[1].metric("Claim outstanding", f"{claims['metric_4'].sum():,.2f} {currency}" if not claims.empty else "Unassessed")
-        revenue_total = float(revenue["metric_1"].sum()) if not revenue.empty else 0
-        cost_total = float(revenue["metric_2"].sum()) if not revenue.empty else 0
-        cols[2].metric("Revenue less cost", f"{revenue_total-cost_total:,.2f} {currency}" if not revenue.empty else "Unassessed")
-        st.caption("Financial totals are only meaningful when records share the same currency and reporting basis. The display does not convert FX.")
+        currency_rows = []
+        for currency, group in frame.groupby("currency", dropna=False):
+            currency_label = str(currency) if str(currency).strip() else "UNSPECIFIED"
+            contract_rows = group[group["category"] == "Contract"]
+            claim_rows = group[group["category"] == "Claim"]
+            revenue_rows = group[group["category"] == "Revenue"]
+            currency_rows.append({
+                "Currency": currency_label,
+                "Original contract value": float(contract_rows["metric_1"].sum()),
+                "Approved variation orders": float(group[group["category"] == "Variation Order"]["metric_2"].sum()),
+                "Claim outstanding": float(claim_rows["metric_4"].sum()),
+                "Revenue less cost": float(revenue_rows["metric_1"].sum() - revenue_rows["metric_2"].sum()),
+            })
+        st.dataframe(pd.DataFrame(currency_rows), use_container_width=True, hide_index=True)
+        st.caption("Financial totals are grouped by currency. UNSPECIFIED means the source record did not declare a currency; no FX conversion or cross-currency aggregation is performed.")
     else:
         kpi = frame[frame["category"].isin(["Strategic KPI", "Department KPI"])]
         if not kpi.empty:
@@ -179,7 +186,7 @@ def render_engine(title: str, config: dict) -> None:
             else:
                 c6.text_input("KPI direction", value="Not applicable", disabled=True)
             owner = st.text_input("Responsible owner")
-            due_date = st.date_input("Due date (optional)", value=None)
+            due_date = st.text_input("Due date (optional, YYYY-MM-DD)")
             notes = st.text_area("Evidence / notes / source reference")
             submitted = st.form_submit_button("Save record", type="primary")
         if submitted:
@@ -189,7 +196,7 @@ def render_engine(title: str, config: dict) -> None:
                     category=category, item=item, metric_1=metric_1, metric_2=metric_2,
                     metric_3=metric_3, metric_4=metric_4, unit=unit, currency=currency,
                     status=status, direction=direction, owner=owner,
-                    due_date=due_date.isoformat() if due_date else "", notes=notes,
+                    due_date=due_date.strip(), notes=notes,
                 )
                 st.success(f"Record #{record_id} saved to the isolated Enterprise Intelligence database.")
                 st.rerun()
