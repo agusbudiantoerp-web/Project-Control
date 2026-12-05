@@ -181,3 +181,8 @@ The additive **Enterprise Operations Intelligence** page is available in the Str
 ## COO Financial & Business Performance Intelligence
 
 Open **COO Financial & Business Performance Intelligence** to maintain project and business-unit revenue, cost, budget, forecast, contract-value and cash-flow records. Summaries retain each currency independently; contract values are not treated as recognized revenue, and revenue is not treated as cash collected. Inputs are manually supplied management records and must be reconciled to authoritative finance and contract systems. See [the engine guide](docs/COO_FINANCIAL_BUSINESS_INTELLIGENCE.md).
+
+
+## COO Enterprise Performance Review & Board Pack
+
+The **COO Enterprise Performance Review & Board Pack** consolidates period-filtered operational and financial evidence with strategy KPI results, action health and the existing escalation queue. It is read-only and preserves currency separation. Strategic objectives and initiatives are portfolio-wide; missing records are treated as missing evidence, not zero performance. See [the review guide](docs/COO_ENTERPRISE_PERFORMANCE_REVIEW.md).
