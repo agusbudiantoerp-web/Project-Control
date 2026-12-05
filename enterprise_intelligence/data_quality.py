@@ -16,7 +16,7 @@ REQUIRED = {
     "operations": ("project_id", "record_date", "domain", "category", "item"),
     "finance": ("record_date", "record_type", "currency", "project_id", "business_unit"),
     "strategy_kpi": ("kpi_name", "period_start", "period_end", "target_value", "actual_value"),
-    "initiative": ("initiative_name", "due_date", "owner"),
+    "initiative": ("title", "due_date", "owner"),
     "action": ("title", "due_date", "owner", "status"),
 }
 
