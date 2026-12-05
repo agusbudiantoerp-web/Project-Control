@@ -8,9 +8,10 @@ from __future__ import annotations
 import math
 import os
 import sqlite3
+from contextlib import contextmanager
 from datetime import date, datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 DOMAINS = {"operations", "procurement", "hse", "commercial", "corporate"}
 FIELDS = ("metric_1", "metric_2", "metric_3", "metric_4")
@@ -33,8 +34,21 @@ def _connect(db_path: str | Path | None = None) -> sqlite3.Connection:
     return connection
 
 
+@contextmanager
+def _session(db_path: str | Path | None = None) -> Iterator[sqlite3.Connection]:
+    connection = _connect(db_path)
+    try:
+        yield connection
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+
 def initialize_database(db_path: str | Path | None = None) -> None:
-    with _connect(db_path) as connection:
+    with _session(db_path) as connection:
         connection.execute("""
             CREATE TABLE IF NOT EXISTS enterprise_records (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
