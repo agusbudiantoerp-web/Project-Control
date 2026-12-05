@@ -206,3 +206,7 @@ Open **COO Portfolio & Capital Allocation Intelligence** to register capital opp
 ## COO Business Development & Investment Evaluation
 
 Open **COO Business Development & Investment Evaluation** to manage new-market, expansion, bid, acquisition, joint-venture and partnership opportunities. The pipeline records probability-weighted commercial indicators, accountable stage history and due-diligence requirements with evidence references across market, technical, financial, legal, tax, HSE, ESG, operational, commercial and partner reviews. Currency totals remain separate. This is decision support and does not grant investment approval. New records live only in the isolated Enterprise Intelligence database; the legacy Project Control database remains untouched. See [the module guide](docs/COO_BUSINESS_DEVELOPMENT_INVESTMENT_EVALUATION.md).
+
+
+## COO procurement and contract performance
+The **COO Strategic Procurement & Contract Performance** page provides supplier scorecards, tender bid screening, contract expiry and obligation tracking, and procurement savings realization. Currency totals remain separate. See [module governance notes](docs/COO_STRATEGIC_PROCUREMENT_CONTRACT_PERFORMANCE.md).
