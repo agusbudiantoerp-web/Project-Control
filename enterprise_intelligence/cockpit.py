@@ -128,3 +128,21 @@ def build_cockpit_snapshot(
         "weighted_kpi_achievement_pct": kpi_score,
         "risks": risks,
     }
+
+
+def filter_records_by_period(
+    records: Iterable[dict[str, Any]], start_date: date, end_date: date
+) -> list[dict[str, Any]]:
+    """Return records whose reporting date is inside the inclusive period."""
+    if start_date > end_date:
+        raise ValueError("Start date must not be after end date.")
+    selected = []
+    for source in records:
+        row = dict(source)
+        try:
+            record_date = date.fromisoformat(str(row.get("record_date", "")))
+        except ValueError:
+            continue
+        if start_date <= record_date <= end_date:
+            selected.append(row)
+    return selected
