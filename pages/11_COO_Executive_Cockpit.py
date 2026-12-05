@@ -3,9 +3,10 @@ from __future__ import annotations
 
 import pandas as pd
 import streamlit as st
+from datetime import date
 
 from ai_project_control.access_control import require_access
-from enterprise_intelligence.cockpit import DOMAIN_LABELS, build_cockpit_snapshot
+from enterprise_intelligence.cockpit import DOMAIN_LABELS, build_cockpit_snapshot, filter_records_by_period
 from enterprise_intelligence.store import list_records, get_database_path
 
 st.set_page_config(page_title="COO Executive Cockpit", page_icon="🎛️", layout="wide")
@@ -26,10 +27,37 @@ if not records:
 
 project_ids = sorted({str(row.get("project_id") or "").strip() for row in records if str(row.get("project_id") or "").strip()})
 selected_project = st.selectbox("Project / business unit", ["ALL"] + project_ids)
-filtered = records if selected_project == "ALL" else [r for r in records if r.get("project_id") == selected_project]
-snapshot = build_cockpit_snapshot(filtered)
+project_records = records if selected_project == "ALL" else [r for r in records if r.get("project_id") == selected_project]
 
-st.caption(f"Reporting cut-off: {snapshot['as_of']} · Scope: {selected_project} · Source records: {snapshot['total_records']}")
+valid_dates = []
+for record in project_records:
+    try:
+        valid_dates.append(date.fromisoformat(str(record.get("record_date", ""))))
+    except ValueError:
+        continue
+if not valid_dates:
+    st.warning("Tidak ada tanggal pelaporan valid untuk proyek yang dipilih.")
+    st.stop()
+
+min_date, max_date = min(valid_dates), max(valid_dates)
+period_cols = st.columns(2)
+period_start = period_cols[0].date_input(
+    "Reporting period — start", value=min_date, min_value=min_date, max_value=max_date
+)
+period_end = period_cols[1].date_input(
+    "Reporting period — end", value=max_date, min_value=min_date, max_value=max_date
+)
+if period_start > period_end:
+    st.error("Tanggal mulai tidak boleh melewati tanggal akhir.")
+    st.stop()
+
+filtered = filter_records_by_period(project_records, period_start, period_end)
+snapshot = build_cockpit_snapshot(filtered, as_of=period_end)
+
+st.caption(
+    f"Reporting period: {period_start.isoformat()} to {period_end.isoformat()} · "
+    f"Scope: {selected_project} · Source records: {snapshot['total_records']}"
+)
 a, b, c, d = st.columns(4)
 a.metric("Total records", snapshot["total_records"])
 b.metric("Open / active records", sum(v for k, v in snapshot["status_counts"].items() if k != "CLOSED"))
