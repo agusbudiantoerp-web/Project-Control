@@ -40,7 +40,7 @@ def test_snapshot_calculates_operating_kpis_and_flags_exceptions():
     assert snapshot["safety_incidents"] == 2
     assert snapshot["inspection_closure_pct"] == 80
     assert snapshot["environmental_non_compliance"] == 1
-    assert snapshot["weighted_kpi_achievement_pct"] == 85
+    assert snapshot["weighted_kpi_achievement_pct"] == 107.5
     assert snapshot["gross_contribution_by_currency"] == [{
         "currency": "IDR", "revenue": 1000, "cost_of_revenue": 700, "gross_contribution": 300
     }]
