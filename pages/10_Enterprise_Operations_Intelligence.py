@@ -77,6 +77,15 @@ def metric_ratio(numerator: float, denominator: float) -> str:
         return "Unassessed"
     return f"{numerator / denominator * 100:,.1f}%"
 
+def category_ratio(frame: pd.DataFrame, category: str, numerator: str, denominator: str) -> str:
+    subset = frame[frame["category"] == category]
+    if subset.empty:
+        return "Unassessed"
+    units = {str(value).strip() for value in subset["unit"].dropna().tolist() if str(value).strip()}
+    if len(units) > 1:
+        return "Mixed units"
+    return metric_ratio(float(subset[numerator].sum()), float(subset[denominator].sum()))
+
 def show_summary(domain: str, frame: pd.DataFrame) -> None:
     if frame.empty:
         st.info("Belum ada catatan untuk engine ini. Mulai dengan memasukkan data yang sudah diverifikasi.")
@@ -87,15 +96,9 @@ def show_summary(domain: str, frame: pd.DataFrame) -> None:
         equip = frame[frame["category"] == "Equipment"]
         manpower = frame[frame["category"] == "Manpower"]
         cols = st.columns(3)
-        actual = float(prod["metric_1"].sum()) if not prod.empty else 0
-        target = float(prod["metric_2"].sum()) if not prod.empty else 0
-        cols[0].metric("Production attainment", metric_ratio(actual, target))
-        op_hours = float(equip["metric_1"].sum()) if not equip.empty else 0
-        avail_hours = float(equip["metric_2"].sum()) if not equip.empty else 0
-        cols[1].metric("Equipment utilization", metric_ratio(op_hours, avail_hours))
-        actual_people = float(manpower["metric_1"].sum()) if not manpower.empty else 0
-        planned_people = float(manpower["metric_2"].sum()) if not manpower.empty else 0
-        cols[2].metric("Manpower coverage", metric_ratio(actual_people, planned_people))
+        cols[0].metric("Production attainment", category_ratio(frame, "Production", "metric_1", "metric_2"))
+        cols[1].metric("Equipment utilization", category_ratio(frame, "Equipment", "metric_1", "metric_2"))
+        cols[2].metric("Manpower coverage", category_ratio(frame, "Manpower", "metric_1", "metric_2"))
     elif domain == "procurement":
         proc = frame[frame["category"] == "Procurement"]
         inv = frame[frame["category"] == "Inventory"]
@@ -105,7 +108,7 @@ def show_summary(domain: str, frame: pd.DataFrame) -> None:
         received = float(proc["metric_3"].sum()) if not proc.empty else 0
         cols[0].metric("Procurement fulfillment", metric_ratio(received, requested))
         low_stock = int((inv["metric_1"] < inv["metric_2"]).sum()) if not inv.empty else 0
-        cols[1].metric("Items below reorder point", low_stock)
+        cols[1].metric("Inventory records below reorder point", low_stock)
         deliveries = float(vendor["metric_2"].sum()) if not vendor.empty else 0
         on_time = float(vendor["metric_1"].sum()) if not vendor.empty else 0
         cols[2].metric("Vendor on-time delivery", metric_ratio(on_time, deliveries))
@@ -114,9 +117,9 @@ def show_summary(domain: str, frame: pd.DataFrame) -> None:
         inspection = frame[frame["category"] == "Inspection"]
         environment = frame[frame["category"] == "Environment"]
         cols = st.columns(3)
-        cols[0].metric("Recorded safety incidents", f"{incident['metric_1'].sum():,.0f}" if not incident.empty else "0")
+        cols[0].metric("Recorded safety incidents", f"{incident['metric_1'].sum():,.0f}" if not incident.empty else "Unassessed")
         cols[1].metric("Inspection closure", metric_ratio(float(inspection["metric_3"].sum()), float(inspection["metric_4"].sum())) if not inspection.empty else "Unassessed")
-        cols[2].metric("Environmental non-compliance", f"{environment['metric_1'].sum():,.0f}" if not environment.empty else "0")
+        cols[2].metric("Environmental non-compliance", f"{environment['metric_1'].sum():,.0f}" if not environment.empty else "Unassessed")
     elif domain == "commercial":
         contract = frame[frame["category"] == "Contract"]
         revenue = frame[frame["category"] == "Revenue"]
@@ -153,6 +156,12 @@ def show_summary(domain: str, frame: pd.DataFrame) -> None:
                 st.metric("Weighted KPI achievement", "Unassessed")
         else:
             st.metric("Weighted KPI achievement", "Unassessed")
+        workforce = frame[frame["category"] == "Workforce"]
+        if not workforce.empty:
+            w1, w2, w3 = st.columns(3)
+            w1.metric("Workforce coverage", metric_ratio(float(workforce["metric_1"].sum()), float(workforce["metric_2"].sum())))
+            w2.metric("Training hours recorded", f"{workforce['metric_3'].sum():,.1f}")
+            w3.metric("Open vacancies recorded", f"{workforce['metric_4'].sum():,.0f}")
 
 def render_engine(title: str, config: dict) -> None:
     domain = config["key"]
