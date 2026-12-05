@@ -201,3 +201,8 @@ The **COO Enterprise Risk & Assurance** module adds an accountable risk register
 ## COO Portfolio & Capital Allocation Intelligence
 
 Open **COO Portfolio & Capital Allocation Intelligence** to register capital opportunities, compare NPV, IRR, payback, profitability index, strategic fit and execution readiness, then build currency-specific budget scenarios. Only approved allocations consume the scenario budget, and the engine blocks cross-currency allocations and approved-budget overruns. Screening scores are transparent management aids, not automatic approvals. The module uses additive tables in the isolated Enterprise Intelligence database and does not modify the legacy Project Control database. See [the capital allocation guide](docs/COO_PORTFOLIO_CAPITAL_ALLOCATION.md).
+
+
+## COO Business Development & Investment Evaluation
+
+Open **COO Business Development & Investment Evaluation** to manage new-market, expansion, bid, acquisition, joint-venture and partnership opportunities. The pipeline records probability-weighted commercial indicators, accountable stage history and due-diligence requirements with evidence references across market, technical, financial, legal, tax, HSE, ESG, operational, commercial and partner reviews. Currency totals remain separate. This is decision support and does not grant investment approval. New records live only in the isolated Enterprise Intelligence database; the legacy Project Control database remains untouched. See [the module guide](docs/COO_BUSINESS_DEVELOPMENT_INVESTMENT_EVALUATION.md).
