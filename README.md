@@ -186,3 +186,8 @@ Open **COO Financial & Business Performance Intelligence** to maintain project a
 ## COO Enterprise Performance Review & Board Pack
 
 The **COO Enterprise Performance Review & Board Pack** consolidates period-filtered operational and financial evidence with strategy KPI results, action health and the existing escalation queue. It is read-only and preserves currency separation. Strategic objectives and initiatives are portfolio-wide; missing records are treated as missing evidence, not zero performance. See [the review guide](docs/COO_ENTERPRISE_PERFORMANCE_REVIEW.md).
+
+
+## COO Data Governance & Quality Intelligence
+
+Open **COO Data Governance & Quality Intelligence** to review completeness, invalid dates/numeric values, and possible duplicate candidates across Enterprise Intelligence registers. It is read-only, introduces no database migration, and does not modify legacy Project Control data. Empty registers are reported as NO DATA; quality scores are screening indicators, not audit or compliance certification. See [the data governance guide](docs/COO_DATA_GOVERNANCE_QUALITY.md).
