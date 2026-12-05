@@ -191,3 +191,8 @@ The **COO Enterprise Performance Review & Board Pack** consolidates period-filte
 ## COO Data Governance & Quality Intelligence
 
 Open **COO Data Governance & Quality Intelligence** to review completeness, invalid dates/numeric values, and possible duplicate candidates across Enterprise Intelligence registers. It is read-only, introduces no database migration, and does not modify legacy Project Control data. Empty registers are reported as NO DATA; quality scores are screening indicators, not audit or compliance certification. See [the data governance guide](docs/COO_DATA_GOVERNANCE_QUALITY.md).
+
+
+## COO Enterprise Risk & Assurance
+
+The **COO Enterprise Risk & Assurance** module adds an accountable risk register, likelihood-impact screening, treatment ownership, status tracking and dated review history with control-effectiveness and evidence references. It is stored in the isolated Enterprise Intelligence database and does not write to legacy Project Control data. Scores are management screening indicators, not statutory classifications or independent assurance. See [the risk and assurance guide](docs/COO_ENTERPRISE_RISK_ASSURANCE.md).
