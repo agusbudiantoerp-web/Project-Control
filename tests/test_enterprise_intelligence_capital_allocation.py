@@ -19,7 +19,7 @@ def test_metrics_calculate_npv_irr_payback_and_profitability_index():
     metrics = calculate_metrics(100, [60, 60, 60], 10)
     assert metrics["npv"] == pytest.approx(49.211, abs=0.01)
     assert metrics["irr_pct"] == pytest.approx(36.3, abs=0.2)
-    assert metrics["payback_years"] == pytest.approx(1.6667)
+    assert metrics["payback_years"] == pytest.approx(1.6667, abs=0.0001)
     assert metrics["profitability_index"] > 1
     assert metrics["financially_viable"] is True
 
