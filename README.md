@@ -196,3 +196,8 @@ Open **COO Data Governance & Quality Intelligence** to review completeness, inva
 ## COO Enterprise Risk & Assurance
 
 The **COO Enterprise Risk & Assurance** module adds an accountable risk register, likelihood-impact screening, treatment ownership, status tracking and dated review history with control-effectiveness and evidence references. It is stored in the isolated Enterprise Intelligence database and does not write to legacy Project Control data. Scores are management screening indicators, not statutory classifications or independent assurance. See [the risk and assurance guide](docs/COO_ENTERPRISE_RISK_ASSURANCE.md).
+
+
+## COO Portfolio & Capital Allocation Intelligence
+
+Open **COO Portfolio & Capital Allocation Intelligence** to register capital opportunities, compare NPV, IRR, payback, profitability index, strategic fit and execution readiness, then build currency-specific budget scenarios. Only approved allocations consume the scenario budget, and the engine blocks cross-currency allocations and approved-budget overruns. Screening scores are transparent management aids, not automatic approvals. The module uses additive tables in the isolated Enterprise Intelligence database and does not modify the legacy Project Control database. See [the capital allocation guide](docs/COO_PORTFOLIO_CAPITAL_ALLOCATION.md).
