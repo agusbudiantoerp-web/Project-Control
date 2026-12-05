@@ -219,7 +219,7 @@ def list_opportunities(*, stage: str | None = None, currency: str | None = None,
         rows = [dict(row) for row in connection.execute(query, params).fetchall()]
         for row in rows:
             row.update(_metrics(row))
-            row["due_diligence"] = _dd_summary(connection, row["id"])
+            row.update(_dd_summary(connection, row["id"]))
     return rows
 
 
