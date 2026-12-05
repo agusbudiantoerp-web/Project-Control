@@ -5,6 +5,7 @@ The read-only COO Executive Cockpit aggregates records from all five Enterprise 
 ## Capabilities
 
 - Portfolio or individual project/business-unit scope.
+- Inclusive reporting-period filter; KPI aggregation and overdue cut-off use the selected period rather than silently mixing all reporting dates.
 - Operating KPIs: production attainment, equipment utilization, procurement fulfillment and vendor on-time delivery.
 - HSE visibility: recorded safety incidents, inspection closure and environmental non-compliance.
 - Corporate KPI achievement using the explicit higher-is-better / lower-is-better direction and weighted score capped at 200% per KPI.
