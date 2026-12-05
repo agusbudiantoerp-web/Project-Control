@@ -1,4 +1,4 @@
-"""COO action register for accountable management follow-through."""
+"""COO action register with accountability and audit history."""
 from __future__ import annotations
 
 from datetime import date
@@ -7,7 +7,8 @@ import streamlit as st
 
 from ai_project_control.access_control import require_access
 from enterprise_intelligence.actions import (
-    PRIORITIES, STATUSES, create_action, list_actions, summarize_actions, update_action,
+    PRIORITIES, STATUSES, create_action, list_action_history, list_actions,
+    summarize_actions, update_action,
 )
 from enterprise_intelligence.store import list_records, get_database_path
 
@@ -15,10 +16,10 @@ st.set_page_config(page_title="COO Management Actions", page_icon="🧭", layout
 require_access()
 
 st.title("COO Management Action Register")
-st.caption("Convert management exceptions into owned, time-bound actions with closure evidence.")
+st.caption("Convert management exceptions into owned, time-bound actions with auditable history.")
 st.info(
-    "Action register tersimpan pada tabel terpisah di Enterprise Intelligence database. "
-    "Catatan sumber Project Control dan Enterprise Intelligence tidak diubah."
+    "Riwayat audit disimpan sebagai event terpisah. Perubahan tindakan tidak menulis balik "
+    "ke catatan sumber Project Control atau Enterprise Intelligence."
 )
 
 source_records = list_records()
@@ -37,7 +38,9 @@ cols[2].metric("In progress", summary["in_progress"])
 cols[3].metric("Overdue", summary["overdue"])
 cols[4].metric("Critical", summary["critical"])
 
-tab_create, tab_update, tab_register = st.tabs(["Create action", "Update action", "Action register"])
+tab_create, tab_update, tab_register, tab_history = st.tabs(
+    ["Create action", "Update action", "Action register", "Audit history"]
+)
 
 with tab_create:
     st.subheader("Create management action")
@@ -56,15 +59,16 @@ with tab_create:
         owner = c1.text_input("Accountable owner")
         priority = c2.selectbox("Priority", ["CRITICAL", "HIGH", "MEDIUM", "LOW"], index=2)
         due = c3.date_input("Due date", value=date.today())
+        actor = st.text_input("Created by / role", placeholder="e.g. COO / Project Manager")
         submitted = st.form_submit_button("Create action", type="primary")
         if submitted:
             try:
                 create_action(
                     project_id=project, title=title, owner=owner, due_date=due.isoformat(),
                     priority=priority, description=description,
-                    source_record_id=source_id,
+                    source_record_id=source_id, actor=actor,
                 )
-                st.success("Management action created.")
+                st.success("Management action created and recorded in audit history.")
                 st.rerun()
             except ValueError as exc:
                 st.error(str(exc))
@@ -79,6 +83,7 @@ with tab_update:
             format_func=lambda value: next(
                 f"#{a['id']} · {a['title']}" for a in actions if int(a["id"]) == value
             ),
+            key="update_action_id",
         )
         selected = next(a for a in actions if int(a["id"]) == selected_id)
         with st.form("update_coo_action"):
@@ -90,6 +95,7 @@ with tab_update:
             new_due = st.date_input("Due date", value=date.fromisoformat(selected["due_date"]))
             new_description = st.text_area("Action description", value=selected["description"])
             evidence = st.text_area("Closure evidence / reference", value=selected["closure_evidence"])
+            actor = st.text_input("Updated by / role", placeholder="e.g. Operations Manager")
             saved = st.form_submit_button("Save action update")
             if saved:
                 try:
@@ -97,8 +103,9 @@ with tab_update:
                         selected_id, status=new_status, priority=new_priority,
                         owner=new_owner, due_date=new_due.isoformat(),
                         description=new_description, closure_evidence=evidence,
+                        actor=actor,
                     )
-                    st.success("Action updated.")
+                    st.success("Action updated and audit event recorded.")
                     st.rerun()
                 except ValueError as exc:
                     st.error(str(exc))
@@ -124,4 +131,36 @@ with tab_register:
             file_name="coo_management_action_register.csv", mime="text/csv",
         )
 
-st.caption(f"Isolated action store: {get_database_path()} · No automatic closure or source-record mutation.")
+with tab_history:
+    st.subheader("Action audit history")
+    if not actions:
+        st.caption("No actions available in the selected scope.")
+    else:
+        history_action_id = st.selectbox(
+            "Select action", [int(a["id"]) for a in actions],
+            format_func=lambda value: next(
+                f"#{a['id']} · {a['title']}" for a in actions if int(a["id"]) == value
+            ),
+            key="history_action_id",
+        )
+        history = list_action_history(history_action_id)
+        if history:
+            history_frame = pd.DataFrame([{
+                "Event ID": event["id"],
+                "Event": event["event_type"],
+                "Actor": event["actor"],
+                "Timestamp (UTC)": event["changed_at"],
+                "Before": event["before"],
+                "After": event["after"],
+            } for event in history])
+            st.dataframe(history_frame, use_container_width=True, hide_index=True)
+            st.download_button(
+                "Export selected action history CSV",
+                history_frame.to_csv(index=False).encode("utf-8-sig"),
+                file_name=f"coo_action_{history_action_id}_audit_history.csv",
+                mime="text/csv",
+            )
+        else:
+            st.caption("No audit events found for this action.")
+
+st.caption(f"Isolated action store: {get_database_path()} · Audit history is append-only through application functions.")
