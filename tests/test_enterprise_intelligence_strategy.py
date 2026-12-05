@@ -40,11 +40,11 @@ def test_weighted_summary_and_overdue_initiatives(tmp_path):
     create_kpi(objective_id=oid,kpi_name="Output",period_start="2026-12-01",period_end="2026-12-31",
         target_value=100,actual_value=120,weight=3,owner="Ops",db_path=db)
     create_kpi(objective_id=oid,kpi_name="Cost",period_start="2026-12-01",period_end="2026-12-31",
-        target_value=100,actual_value=90,weight=1,owner="Finance",db_path=db)
+        target_value=100,actual_value=90,weight=1,owner="Finance",direction="LOWER_IS_BETTER",db_path=db)
     create_initiative(objective_id=oid,title="Late workstream",owner="PM",due_date="2026-12-01",
         progress_pct=50,status="IN_PROGRESS",db_path=db)
     s=summarize_strategy(list_objectives(db_path=db),list_kpis(db_path=db),list_initiatives(db_path=db),as_of=date(2026,12,5))
-    assert s["weighted_kpi_attainment_pct"]==pytest.approx(117.5)
+    assert s["weighted_kpi_attainment_pct"]==pytest.approx(117.7777777778)
     assert s["overdue_initiatives"]==1 and s["active_objectives"]==1
 
 def test_completed_initiative_and_budget_currency_validation(tmp_path):
