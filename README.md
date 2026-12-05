@@ -172,3 +172,7 @@ Send a PDF to the configured private bot chat as a Document, then use **Fetch la
 ## Saved-workspace AI Project Advisor
 
 Open **AI Project Advisor — Groq / Gemini** to select a project from the primary SQLite workspace and request an evidence-grounded management narrative. The page supplies saved EVM, schedule, risk, resource and action-register records to the selected provider only after the explicit consent checkbox and Generate button are used. Configure `GROQ_API_KEY` or `GEMINI_API_KEY` through environment variables or Streamlit secrets. API keys are sent in request headers and are not stored in ProjectStore. AI output is a review aid; it does not update project records or approve actions.
+
+## Enterprise Operations Intelligence — five COO engines
+
+The additive **Enterprise Operations Intelligence** page is available in the Streamlit sidebar. It provides separate workspaces for Mining & Construction Operations, Procurement & Supply Chain, HSE & Compliance, Commercial & Contract, and Corporate Performance. It uses a dedicated SQLite file at `.project_control/enterprise_intelligence.sqlite3`, separate from the primary Project Control workspace. See [Enterprise Operations Intelligence documentation](docs/ENTERPRISE_OPERATIONS_INTELLIGENCE.md) for scope, data isolation, measures and deployment limitations.
