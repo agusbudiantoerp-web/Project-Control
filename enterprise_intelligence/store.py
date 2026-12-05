@@ -102,7 +102,7 @@ def save_record(
         raise ValueError("Metrics must be finite numbers.")
     direction = direction if direction in {"HIGHER_IS_BETTER", "LOWER_IS_BETTER"} else "HIGHER_IS_BETTER"
     initialize_database(db_path)
-    with _connect(db_path) as connection:
+    with _session(db_path) as connection:
         cursor = connection.execute(
             """INSERT INTO enterprise_records
             (domain, project_id, record_date, category, item,
@@ -135,11 +135,11 @@ def list_records(
     if clauses:
         sql += " WHERE " + " AND ".join(clauses)
     sql += " ORDER BY record_date DESC, id DESC"
-    with _connect(db_path) as connection:
+    with _session(db_path) as connection:
         return [dict(row) for row in connection.execute(sql, params).fetchall()]
 
 
 def count_records(db_path: str | Path | None = None) -> int:
     initialize_database(db_path)
-    with _connect(db_path) as connection:
+    with _session(db_path) as connection:
         return int(connection.execute("SELECT COUNT(*) FROM enterprise_records").fetchone()[0])
