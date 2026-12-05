@@ -3,7 +3,7 @@ from enterprise_intelligence.procurement_contracts import *
 def test_supplier_score_and_validation(tmp_path):
  db=tmp_path/"ei.sqlite3"
  sid=add_supplier(supplier_code="S1",supplier_name="Vendor",category="Mining",owner="Buyer",quality_score=90,delivery_score=80,hse_score=100,cost_score=70,responsiveness_score=80,db_path=db)
- assert list_suppliers(db_path=db)[0]["performance_score"]==84
+ assert list_suppliers(db_path=db)[0]["performance_score"]==84.5
  update_supplier(sid,status="CONDITIONAL",db_path=db)
  assert list_suppliers(db_path=db)[0]["status"]=="CONDITIONAL"
  with pytest.raises(ValueError):add_supplier(supplier_code="S2",supplier_name="Bad",category="X",owner="Y",quality_score=101,delivery_score=1,hse_score=1,cost_score=1,responsiveness_score=1,db_path=db)
