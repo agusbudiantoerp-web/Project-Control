@@ -176,3 +176,19 @@ Open **Integrated Project Control Dashboard** for one project-scoped view of cum
 The dashboard also provides an optional dated cash-flow scenario input. It requires a reconciled opening balance and explicit dated transactions; it does not infer cash movements from EVM actual cost and does not persist the scenario as an approved cash ledger. Use **Dated Cash Flow Forecast** for the dedicated cash-flow workflow.
 
 Missing source data remains unassessed. CPM offsets do not apply native P6 calendars, holidays, constraints or resource leveling. Risk simulations assume independent events unless otherwise stated. These are management decision-support views, not approvals or commitments.
+
+## Uploaded Planning Engine Intelligence
+
+Open **Planning Engine Intelligence** from the Streamlit sidebar or the home dashboard. This is an additive workflow that integrates the separately uploaded deterministic planning engine without replacing the primary ProjectStore, existing Primavera intake, EVM/cost control or integrated project dashboard.
+
+Included workflows:
+- CPM with FS/SS/FF/SF relationships and working-day date projection
+- Available subset of DCMA schedule checks (not a full 14-point certification)
+- EVM, S-Curve and Earned Schedule
+- BOQ-to-WBS mapping and total reconciliation
+- Basic Primavera XER import and schedule conversion
+- Contract RAG using TF-IDF retrieval with clause references
+- Two-week lookahead and heuristic crashing/recovery proposals
+- Numeric claim verification against deterministic engine calculations
+
+The new page accepts its own CSV/XER/text inputs and does not silently overwrite the primary ProjectStore datasets. The uploaded XER parser is intentionally treated as a lightweight parser; validate imported activities and relationships before operational use. Calendar rules, holidays, shifts, constraints and resource leveling from a native P6 schedule are not fully reproduced. Recovery suggestions are review-only and are not written back to Primavera.
