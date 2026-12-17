@@ -68,6 +68,23 @@ if not required_tasks.issubset(tasks.columns):
 if not required_links.issubset(links.columns):
     st.error("Kolom relasi wajib: pred, succ, type, lag.")
     st.stop()
+tasks = tasks.copy()
+links = links.copy()
+tasks["id"] = tasks["id"].astype(str).str.strip()
+links["pred"] = links["pred"].astype(str).str.strip()
+links["succ"] = links["succ"].astype(str).str.strip()
+tasks["duration"] = pd.to_numeric(tasks["duration"], errors="coerce")
+if tasks["id"].eq("").any() or tasks["id"].duplicated().any():
+    st.error("ID aktivitas harus terisi dan unik.")
+    st.stop()
+if tasks["duration"].isna().any() or (tasks["duration"] < 0).any():
+    st.error("Durasi aktivitas harus numerik dan tidak negatif.")
+    st.stop()
+links["type"] = links["type"].fillna("FS").astype(str).str.upper().str.replace("PR_", "", regex=False)
+links["lag"] = pd.to_numeric(links["lag"], errors="coerce").fillna(0)
+if not links["type"].isin(["FS", "SS", "FF", "SF"]).all():
+    st.error("Tipe relasi hanya boleh FS, SS, FF, atau SF.")
+    st.stop()
 known_ids = set(tasks["id"].astype(str))
 bad_links = links[~links["pred"].astype(str).isin(known_ids) | ~links["succ"].astype(str).isin(known_ids)]
 if not bad_links.empty:
