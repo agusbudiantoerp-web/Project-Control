@@ -83,3 +83,8 @@ st.markdown(
     unsafe_allow_html=True,
 )
 render_project_workspace_dashboard(get_workspace_database_path(), show_project_selector=False)
+
+st.divider()
+st.subheader("Planning Engine Intelligence")
+st.caption("Workflow tambahan dari engine yang Anda unggah: CPM, DCMA subset, EVM, S-Curve, BOQ-WBS, XER, Contract RAG, lookahead dan recovery.")
+st.page_link("pages/11_Planning_Engine_Intelligence.py", label="Buka Planning Engine Intelligence", icon="📐", use_container_width=True)
